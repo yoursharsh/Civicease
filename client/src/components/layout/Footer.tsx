@@ -4,9 +4,17 @@ import { ArrowUp, Check } from 'lucide-react';
 import { CATALOG_INDEX } from '../../data/catalog';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 
+const FOOTER_QUICK_SLUGS = [
+  'indian-passport',
+  'telangana-driving-licence',
+  'telangana-income-certificate',
+  'telangana-caste-certificate',
+  'telangana-epass-scholarship',
+  'pan-card',
+] as const;
+
 export function Footer() {
-  const { t, i18n } = useTranslation();
-  const isTe = i18n.language === 'te';
+  const { t } = useTranslation();
   const isOnline = useOnlineStatus();
 
   const scrollToTop = () => {
@@ -42,19 +50,19 @@ export function Footer() {
               {t('footer.servicesHeading')}
             </h3>
             <ul className="space-y-2 text-sm">
-              {CATALOG_INDEX.slice(0, 6).map((svc) => (
-                <li key={svc.slug}>
+              {FOOTER_QUICK_SLUGS.map((slug) => (
+                <li key={slug}>
                   <Link
-                    to={`/service/${svc.slug}`}
-                    className="text-[var(--footer-muted)] hover:text-[#ffd84d] transition-colors inline-block py-0.5"
+                    to={`/service/${slug}`}
+                    className="text-[var(--footer-muted)] hover:text-[#ffd84d] transition-colors inline-block py-0.5 whitespace-nowrap"
                   >
-                    {isTe ? svc.titleTe : svc.titleEn}
+                    {t(`footer.quickLinks.${slug}`)}
                   </Link>
                 </li>
               ))}
               <li>
                 <Link
-                  to="/#services"
+                  to="/services"
                   className="text-[#ffd84d] font-semibold hover:underline inline-block pt-1"
                 >
                   {t('ctaBanner.primary', { count: CATALOG_INDEX.length })} →
@@ -70,7 +78,7 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-sm text-[var(--footer-muted)]">
               <li>
-                <Link to="/#services" className="hover:text-[#ffd84d] transition-colors inline-block py-0.5">
+                <Link to="/services" className="hover:text-[#ffd84d] transition-colors inline-block py-0.5">
                   {t('nav.services')}
                 </Link>
               </li>

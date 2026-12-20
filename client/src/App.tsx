@@ -5,6 +5,9 @@ import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { Home } from './pages/Home';
 
+const ServicesDirectory = lazy(() =>
+  import('./pages/ServicesDirectory').then((m) => ({ default: m.ServicesDirectory })),
+);
 const ServiceWorkspace = lazy(() =>
   import('./pages/ServiceWorkspace').then((m) => ({ default: m.ServiceWorkspace })),
 );
@@ -36,6 +39,7 @@ function AppShell() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/services" element={<ServicesDirectory />} />
             <Route path="/service/:slug" element={<ServiceWorkspace />} />
             <Route path="/prep-studio" element={<PrepStudio />} />
             <Route path="/rescue" element={<ApplicationRescue />} />

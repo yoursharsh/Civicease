@@ -16,6 +16,7 @@ export function Navbar({ theme, onToggleTheme }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const isServicesActive = location.pathname === '/services';
   const isPrepActive = location.pathname === '/prep-studio';
   const isRescueActive = location.pathname === '/rescue';
 
@@ -53,13 +54,17 @@ export function Navbar({ theme, onToggleTheme }: NavbarProps) {
 
         {/* Desktop Nav Links */}
         <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => jumpToSection('services')}
-            className="min-h-[44px] px-3.5 rounded-[10px] text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111] border-2 border-transparent hover:border-[#111111] transition-colors cursor-pointer"
+          <Link
+            to="/services"
+            aria-current={isServicesActive ? 'page' : undefined}
+            className={`min-h-[44px] px-3.5 rounded-[10px] text-sm font-semibold inline-flex items-center transition-colors ${
+              isServicesActive
+                ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[2px_2px_0px_0px_#111111]'
+                : 'text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111] border-2 border-transparent hover:border-[#111111]'
+            }`}
           >
             {t('nav.services')}
-          </button>
+          </Link>
           <button
             type="button"
             onClick={() => jumpToSection('how-it-works')}
@@ -122,13 +127,18 @@ export function Navbar({ theme, onToggleTheme }: NavbarProps) {
       {/* Mobile Menu Drawer */}
       {mobileOpen && (
         <div className="lg:hidden border-t-2 border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-4 space-y-2 scroll-contain">
-          <button
-            type="button"
-            onClick={() => jumpToSection('services')}
-            className="w-full min-h-[44px] px-4 rounded-[10px] text-left font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
+          <Link
+            to="/services"
+            aria-current={isServicesActive ? 'page' : undefined}
+            onClick={() => setMobileOpen(false)}
+            className={`w-full min-h-[44px] px-4 rounded-[10px] flex items-center font-semibold ${
+              isServicesActive
+                ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111]'
+                : 'hover:bg-[var(--bg-subtle)]'
+            }`}
           >
             {t('nav.services')}
-          </button>
+          </Link>
           <button
             type="button"
             onClick={() => jumpToSection('how-it-works')}

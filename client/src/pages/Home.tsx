@@ -1,150 +1,42 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  ArrowRight,
-  Baby,
-  BadgeCheck,
-  Car,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  Download,
-  FileBadge2,
-  Fingerprint,
-  GraduationCap,
-  HeartHandshake,
-  HeartPulse,
-  History,
-  Home as HomeIcon,
-  IdCard,
-  Minus,
-  Plus,
-  Search,
-  ShieldCheck,
-  ShoppingBasket,
-  Star,
-  Truck,
-  Users,
-  Vote,
-  X,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, Minus, Plus, Search, X } from 'lucide-react';
 import {
   CATALOG_BY_SLUG,
   CATALOG_INDEX,
-  TOTAL_CATALOG_CATEGORIES,
   getCatalogCategoryCounts,
   getNonEmptyCategories,
-  isCatalogPackPersisted,
-  prefetchAllCatalogChunks,
 } from '../data/catalog';
-import {
-  AUDIENCE_ROLES,
-  type AudienceRole,
-  type CatalogCategoryId,
-  type CatalogIconKey,
-} from '../data/catalog/types';
 import { useDiscoveryPrefs } from '../hooks/useDiscoveryPrefs';
 import { filterAndRankServices } from '../lib/smartSearch';
 import { HeroPreviewCard } from '../components/home/HeroPreviewCard';
-import { TiltCard } from '../components/ui/TiltCard';
+import { OfflinePackButton } from '../components/service/OfflinePackButton';
+import { ServiceCard } from '../components/service/ServiceCard';
 import { TactileButton } from '../components/ui/TactileButton';
 
-const ICON_MAP: Record<CatalogIconKey, typeof IdCard> = {
-  passport: IdCard,
-  'credit-card': CreditCard,
-  fingerprint: Fingerprint,
-  vote: Vote,
-  shield: ShieldCheck,
-  'file-badge': FileBadge2,
-  'badge-check': BadgeCheck,
-  home: HomeIcon,
-  baby: Baby,
-  'heart-handshake': HeartHandshake,
-  'shopping-basket': ShoppingBasket,
-  'graduation-cap': GraduationCap,
-  car: Car,
-  truck: Truck,
-  'heart-pulse': HeartPulse,
-};
-
-const CATEGORY_ACCENTS: Record<CatalogCategoryId, { headerBg: string; headerText: string }> = {
-  identity: { headerBg: 'bg-[var(--brand-primary)]', headerText: 'text-[#111111]' },
-  meeseva: { headerBg: 'bg-[var(--brand-accent)]', headerText: 'text-[#111111]' },
-  'ts-welfare': { headerBg: 'bg-[var(--brand-pink)]', headerText: 'text-[#111111]' },
-  'central-welfare': { headerBg: 'bg-[var(--brand-sky)]', headerText: 'text-[#111111]' },
-  students: { headerBg: 'bg-[var(--brand-secondary)]', headerText: 'text-white' },
-  transport: { headerBg: 'bg-[var(--brand-sky)]', headerText: 'text-[#111111]' },
-  health: { headerBg: 'bg-[var(--brand-accent)]', headerText: 'text-[#111111]' },
-  'utilities-msme': { headerBg: 'bg-[var(--brand-primary)]', headerText: 'text-[#111111]' },
-};
+const FEATURED_SLUGS = [
+  'indian-passport',
+  'telangana-driving-licence',
+  'telangana-income-certificate',
+  'telangana-caste-certificate',
+  'telangana-epass-scholarship',
+  'pan-card',
+] as const;
 
 export function Home() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const isTe = i18n.language === 'te';
-  const services = CATALOG_INDEX;
-  const { pinnedSlugs, recentSlugs, togglePin, isPinned } = useDiscoveryPrefs();
+  const totalCount = CATALOG_INDEX.length;
+  const { togglePin, isPinned } = useDiscoveryPrefs();
 
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<'all' | CatalogCategoryId>('all');
-  const [selectedRole, setSelectedRole] = useState<AudienceRole | null>(null);
+  const heroSearchRef = useRef<HTMLInputElement | null>(null);
+  const heroFormRef = useRef<HTMLFormElement | null>(null);
+  const [heroSearch, setHeroSearch] = useState('');
+  const [heroDropdownOpen, setHeroDropdownOpen] = useState(false);
+  const [sectionSearch, setSectionSearch] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number>(0);
-
-  const [offlinePackState, setOfflinePackState] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const [offlinePackProgress, setOfflinePackProgress] = useState<{ loaded: number; total: number }>({
-    loaded: 0,
-    total: TOTAL_CATALOG_CATEGORIES,
-  });
-  const [offlinePackNotice, setOfflinePackNotice] = useState<string | null>(null);
-
-  // Revalidate persistent CacheStorage on startup so browser cache eviction resets the badge honestly
-  useEffect(() => {
-    let cancelled = false;
-    void isCatalogPackPersisted().then((persisted) => {
-      if (!cancelled) {
-        setOfflinePackState(persisted ? 'saved' : 'idle');
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleSaveAllOffline = async () => {
-    setOfflinePackNotice(null);
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const persisted = await isCatalogPackPersisted();
-      if (persisted) {
-        setOfflinePackState('saved');
-        return;
-      }
-      setOfflinePackState('idle');
-      setOfflinePackNotice(t('directory.offlinePackNeedOnline'));
-      return;
-    }
-    setOfflinePackState('saving');
-    setOfflinePackProgress({ loaded: 0, total: TOTAL_CATALOG_CATEGORIES });
-    try {
-      const result = await prefetchAllCatalogChunks((loaded, total) => {
-        setOfflinePackProgress({ loaded, total });
-      });
-      if (result.persisted) {
-        setOfflinePackState('saved');
-      } else {
-        setOfflinePackState('idle');
-        setOfflinePackNotice(
-          result.reason === 'offline'
-            ? t('directory.offlinePackNeedOnline')
-            : t('directory.offlinePackSessionOnly'),
-        );
-      }
-    } catch {
-      setOfflinePackState('idle');
-      setOfflinePackNotice(t('directory.offlinePackFailed'));
-    }
-  };
 
   // Instant search keyboard shortcut: '/' or Ctrl+K / Cmd+K
   useEffect(() => {
@@ -159,89 +51,80 @@ export function Home() {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        heroSearchRef.current?.focus();
+        heroSearchRef.current?.select();
         return;
       }
 
       if (e.key === '/' && !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        heroSearchRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Close hero quick-jump dropdown when clicking outside
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (heroFormRef.current && !heroFormRef.current.contains(e.target as Node)) {
+        setHeroDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, []);
+
   const categoryCounts = useMemo(() => getCatalogCategoryCounts(), []);
   const visibleCategories = useMemo(() => getNonEmptyCategories(), []);
 
-  const filteredServices = useMemo(() => {
-    let subset = services;
-    if (selectedCategory !== 'all') {
-      subset = subset.filter((svc) => svc.category === selectedCategory);
-    }
-    if (selectedRole) {
-      subset = subset.filter((svc) => svc.audiences.includes(selectedRole));
-    }
-    return filterAndRankServices(subset, search);
-  }, [services, search, selectedCategory, selectedRole]);
-
-  const pinnedServices = useMemo(
+  const featuredServices = useMemo(
     () =>
-      pinnedSlugs
-        .map((slug) => CATALOG_BY_SLUG.get(slug))
-        .filter((s): s is NonNullable<typeof s> => Boolean(s)),
-    [pinnedSlugs],
+      FEATURED_SLUGS.map((slug) => CATALOG_BY_SLUG.get(slug)).filter(
+        (svc): svc is NonNullable<typeof svc> => Boolean(svc),
+      ),
+    [],
   );
 
-  const recentServices = useMemo(
-    () =>
-      recentSlugs
-        .map((slug) => CATALOG_BY_SLUG.get(slug))
-        .filter((s): s is NonNullable<typeof s> => Boolean(s)),
-    [recentSlugs],
-  );
+  const heroMatches = useMemo(() => {
+    const trimmed = heroSearch.trim();
+    if (!trimmed) return [];
+    return filterAndRankServices(CATALOG_INDEX, trimmed);
+  }, [heroSearch]);
+
+  const navigateToDirectorySearch = (rawQuery: string) => {
+    const trimmed = rawQuery.trim();
+    setHeroDropdownOpen(false);
+    if (trimmed) {
+      navigate(`/services?q=${encodeURIComponent(trimmed)}`);
+      return;
+    }
+    navigate('/services');
+  };
 
   const handleHeroSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = search.trim();
-    if (trimmed) {
-      const globalMatches = filterAndRankServices(services, trimmed);
-      if (globalMatches.length === 1) {
-        navigate(`/service/${globalMatches[0].slug}`);
-        return;
-      }
-      if (
-        (selectedCategory !== 'all' || selectedRole !== null) &&
-        filteredServices.length === 0 &&
-        globalMatches.length > 0
-      ) {
-        setSelectedCategory('all');
-        setSelectedRole(null);
-      }
-    }
-    document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
+    navigateToDirectorySearch(heroSearch);
   };
 
-  const resetAllFilters = () => {
-    setSearch('');
-    setSelectedCategory('all');
-    setSelectedRole(null);
+  const handleSectionSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    navigateToDirectorySearch(sectionSearch);
   };
 
   const marqueeTop = t('marquee.top', { returnObjects: true }) as string[];
-  const marqueeBottom = t('marquee.bottom', { returnObjects: true }) as string[];
   const howSteps = t('howItWorks.steps', { returnObjects: true }) as Array<{
     title: string;
     body: string;
   }>;
   const faqItems = t('faq.items', { returnObjects: true }) as Array<{ q: string; a: string }>;
+  const remainingCount = Math.max(0, totalCount - featuredServices.length);
 
   return (
     <div>
       {/* 1. SPLIT HERO SECTION */}
-      <section className="max-w-[1180px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-14 lg:pb-20">
+      <section className="max-w-[1180px] mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-14 lg:pb-18">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
           {/* Left Hero Copy + Instant Search */}
           <div className="lg:col-span-6 space-y-6">
@@ -267,51 +150,108 @@ export function Home() {
               {t('hero.subtitle')}
             </p>
 
-            {/* Instant Search Bar with / or Ctrl+K shortcut & clear button */}
+            {/* Hero Search Bar with Quick-Jump Dropdown -> /services?q=... */}
             <form
+              ref={heroFormRef}
               onSubmit={handleHeroSearchSubmit}
-              className="tactile-focus-border flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-[16px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md max-w-xl"
+              className="relative max-w-xl"
             >
-              <label htmlFor="hero-service-search" className="sr-only">
-                {t('hero.searchPlaceholder')}
-              </label>
-              <div className="flex items-center gap-2 flex-1 px-2.5">
-                <Search className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />
-                <input
-                  ref={searchInputRef}
-                  id="hero-service-search"
-                  type="text"
-                  autoComplete="off"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t('hero.searchPlaceholder')}
-                  className="w-full min-h-[44px] bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] text-sm sm:text-base focus:outline-none"
-                />
-                {search ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch('');
-                      searchInputRef.current?.focus();
+              <div className="tactile-focus-border flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-[16px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md">
+                <label htmlFor="hero-service-search" className="sr-only">
+                  {t('hero.searchPlaceholder')}
+                </label>
+                <div className="flex items-center gap-2 min-w-0 flex-1 px-2.5">
+                  <Search className="w-5 h-5 text-[var(--text-secondary)] shrink-0" />
+                  <input
+                    ref={heroSearchRef}
+                    id="hero-service-search"
+                    type="text"
+                    autoComplete="off"
+                    value={heroSearch}
+                    onFocus={() => setHeroDropdownOpen(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setHeroDropdownOpen(false);
                     }}
-                    aria-label={t('directory.clearQuery')}
-                    className="min-h-[36px] min-w-[36px] rounded-[8px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                ) : (
-                  <kbd
-                    aria-hidden="true"
-                    className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-strong)]/40 text-[11px] font-mono font-bold text-[var(--text-secondary)] shrink-0"
-                  >
-                    /
-                  </kbd>
-                )}
+                    onChange={(e) => {
+                      setHeroSearch(e.target.value);
+                      setHeroDropdownOpen(true);
+                    }}
+                    placeholder={t('hero.searchPlaceholder')}
+                    className="min-w-0 flex-1 w-full min-h-[44px] bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] text-sm sm:text-base focus:outline-none"
+                  />
+                  {heroSearch ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHeroSearch('');
+                        heroSearchRef.current?.focus();
+                      }}
+                      aria-label={t('directory.clearQuery')}
+                      className="min-h-[36px] min-w-[36px] rounded-[8px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <kbd
+                      aria-hidden="true"
+                      className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 rounded-[7px] bg-[var(--bg-subtle)] border border-[var(--border-strong)]/40 text-[11px] font-mono font-bold text-[var(--text-secondary)] shrink-0"
+                    >
+                      /
+                    </kbd>
+                  )}
+                </div>
+                <TactileButton type="submit" variant="secondary" size="md" className="shrink-0">
+                  <span>{t('hero.searchCta')}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </TactileButton>
               </div>
-              <TactileButton type="submit" variant="secondary" size="md" className="shrink-0">
-                <span>{t('hero.searchCta')}</span>
-                <ArrowRight className="w-4 h-4" />
-              </TactileButton>
+
+              {/* Instant Top-4 Quick-Jump Dropdown */}
+              {heroDropdownOpen && heroSearch.trim().length > 0 && (
+                <div
+                  role="region"
+                  aria-label="Quick search suggestions"
+                  className="absolute left-0 right-0 top-full mt-2 z-30 rounded-[16px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md overflow-hidden"
+                >
+                  {heroMatches.length === 0 ? (
+                    <div className="px-4 py-3.5 text-sm text-[var(--text-secondary)]">
+                      {t('directory.emptyTitle')}
+                    </div>
+                  ) : (
+                    <>
+                      <ul className="divide-y divide-[var(--border-strong)]/15">
+                        {heroMatches.slice(0, 4).map((svc) => (
+                          <li key={svc.slug}>
+                            <Link
+                              to={`/service/${svc.slug}`}
+                              onClick={() => setHeroDropdownOpen(false)}
+                              className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)] transition-colors"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                                  {isTe ? svc.titleTe : svc.titleEn}
+                                </div>
+                                <div className="text-xs text-[var(--text-secondary)] truncate">
+                                  {t(`directory.categories.${svc.category}`)} · {svc.officialFeeLabel}
+                                </div>
+                              </div>
+                              <ArrowRight className="w-4 h-4 text-[var(--brand-secondary)] shrink-0" />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                      <Link
+                        to={`/services?q=${encodeURIComponent(heroSearch.trim())}`}
+                        onClick={() => setHeroDropdownOpen(false)}
+                        className="px-4 py-2.5 bg-[var(--brand-primary)] text-[#111111] border-t-2 border-[#111111] font-bold text-xs sm:text-sm flex items-center justify-between gap-2 hover:brightness-95 transition-all"
+                      >
+                        <span>{t('hero.viewAllResults', { count: heroMatches.length })}</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
             </form>
 
             {/* Trust Checkmarks */}
@@ -338,16 +278,19 @@ export function Home() {
         </div>
       </section>
 
-      {/* 2. HIGH-CONTRAST DUAL-BAND TRUST MARQUEE */}
-      <section aria-label="CivicEase highlights" className="py-5 overflow-hidden marquee-band">
-        <div className="-rotate-[1.1deg] bg-[#111111] text-[#ffd84d] border-y-2 border-[#111111] py-3">
+      {/* 2. SINGLE CLEAN EDGE-FADED TRUST STRIP */}
+      <section
+        aria-label="CivicEase highlights"
+        className="border-y-2 border-[var(--border-strong)] bg-[#111111] text-[#ffd84d] py-3 overflow-hidden marquee-band"
+      >
+        <div className="marquee-edge-fade">
           <div className="marquee-track">
             {[0, 1].map((dup) => (
               <div key={dup} className="flex items-center shrink-0" aria-hidden={dup === 1}>
                 {marqueeTop.map((item) => (
                   <span
                     key={`${dup}-${item}`}
-                    className="mx-5 text-xs sm:text-sm font-display font-bold tracking-wide uppercase inline-flex items-center gap-5"
+                    className="mx-6 text-xs sm:text-sm font-display font-bold tracking-wide uppercase inline-flex items-center gap-6"
                   >
                     <span>{item}</span>
                     <span className="text-[#7be0b6]">✦</span>
@@ -357,28 +300,10 @@ export function Home() {
             ))}
           </div>
         </div>
-
-        <div className="rotate-[0.9deg] -mt-1 bg-[#ffd84d] text-[#111111] border-y-2 border-[#111111] py-3">
-          <div className="marquee-track-reverse">
-            {[0, 1].map((dup) => (
-              <div key={dup} className="flex items-center shrink-0" aria-hidden={dup === 1}>
-                {marqueeBottom.map((item) => (
-                  <span
-                    key={`${dup}-${item}`}
-                    className="mx-5 text-xs sm:text-sm font-display font-bold tracking-wide uppercase inline-flex items-center gap-5"
-                  >
-                    <span>{item}</span>
-                    <span>★</span>
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
 
-      {/* 3. JELLYKIT-STYLE FAST DISCOVERY DIRECTORY */}
-      <section id="services" className="max-w-[1180px] mx-auto px-4 sm:px-6 py-16 lg:py-20 space-y-6">
+      {/* 3. FEATURED TOP-6 GUIDES & QUICK CATEGORY JUMP DOCK */}
+      <section id="services" className="max-w-[1180px] mx-auto px-4 sm:px-6 py-16 lg:py-20 space-y-7">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
@@ -400,282 +325,97 @@ export function Home() {
             </p>
           </div>
 
-          <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
-            <button
-              type="button"
-              disabled={offlinePackState === 'saving'}
-              onClick={() => void handleSaveAllOffline()}
-              className={`min-h-[44px] px-4 rounded-[12px] text-xs sm:text-sm font-bold tactile-border tactile-shadow-sm tactile-press inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                offlinePackState === 'saved'
-                  ? 'bg-[var(--brand-accent)] text-[#111111]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111]'
-              }`}
-            >
-              {offlinePackState === 'saved' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <Download className="w-4 h-4 shrink-0" />
-              )}
-              <span>
-                {offlinePackState === 'saving'
-                  ? t('directory.offlinePackSaving', offlinePackProgress)
-                  : offlinePackState === 'saved'
-                    ? t('directory.offlinePackSaved', { count: services.length })
-                    : t('directory.offlinePackCta', { count: services.length })}
-              </span>
-            </button>
-            {offlinePackNotice && (
-              <p role="status" className="text-xs font-semibold text-[var(--status-danger)] max-w-xs lg:text-right">
-                {offlinePackNotice}
-              </p>
-            )}
-          </div>
+          <OfflinePackButton align="end" />
         </div>
 
-        {/* Pinned & Recently Visited Quick-Return Strip */}
-        {(pinnedServices.length > 0 || recentServices.length > 0) && (
-          <div className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-4 sm:p-5 space-y-4">
-            {pinnedServices.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  <Star className="w-3.5 h-3.5 fill-[var(--brand-primary)] text-[#111111]" />
-                  <span>{t('directory.pinnedHeading')}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {pinnedServices.map((svc) => (
-                    <div
-                      key={`pin-${svc.slug}`}
-                      className="inline-flex items-center rounded-[10px] bg-[var(--bg-page)] tactile-border overflow-hidden"
-                    >
-                      <Link
-                        to={`/service/${svc.slug}`}
-                        className="min-h-[40px] px-3 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors"
-                      >
-                        <span>{isTe ? svc.titleTe : svc.titleEn}</span>
-                        <span className="text-[11px] font-semibold opacity-75">
-                          {svc.officialFeeLabel}
-                        </span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => togglePin(svc.slug)}
-                        aria-label={t('directory.unpinService', {
-                          title: isTe ? svc.titleTe : svc.titleEn,
-                        })}
-                        className="min-h-[40px] min-w-[36px] border-l border-[var(--border-strong)]/30 inline-flex items-center justify-center hover:bg-[var(--bg-subtle)] cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {recentServices.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  <History className="w-3.5 h-3.5 text-[var(--brand-secondary)]" />
-                  <span>{t('directory.recentHeading')}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {recentServices.map((svc) => (
-                    <Link
-                      key={`recent-${svc.slug}`}
-                      to={`/service/${svc.slug}`}
-                      className="min-h-[40px] px-3.5 rounded-[10px] bg-[var(--bg-subtle)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-bold"
-                    >
-                      <span>{isTe ? svc.titleTe : svc.titleEn}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Sticky Horizontal Category Bar with Counts + Quick Role Chips */}
-        <div className="sticky top-[74px] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-[var(--bg-page)]/95 backdrop-blur-md border-y-2 border-[var(--border-strong)]/15 space-y-2.5">
-          {/* Category Pills (only categories with >= 1 service) */}
-          <div
-            role="tablist"
-            aria-label="Service categories"
-            className="flex items-center gap-2 overflow-x-auto pb-1"
+        {/* Compact Directory Search + Wrap-Friendly 8-Category Jump Dock (Zero Scrollbar) */}
+        <div className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-4 sm:p-5 space-y-4">
+          <form
+            onSubmit={handleSectionSearchSubmit}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedCategory === 'all'}
-              onClick={() => setSelectedCategory('all')}
-              className={`min-h-[44px] px-3.5 rounded-[12px] text-xs sm:text-sm font-bold cursor-pointer tactile-press shrink-0 inline-flex items-center gap-2 ${
-                selectedCategory === 'all'
-                  ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
-              }`}
-            >
-              <span>{t('directory.all')}</span>
-              <span className="px-1.5 py-0.5 rounded-[6px] bg-black/10 text-[11px] tabular-nums">
-                {services.length}
-              </span>
-            </button>
-
-            {visibleCategories.map((cat) => {
-              const active = selectedCategory === cat;
-              return (
+            <label htmlFor="home-directory-search" className="sr-only">
+              {t('directory.searchPlaceholder')}
+            </label>
+            <div className="tactile-focus-border flex items-center gap-2 min-w-0 flex-1 px-3 rounded-[12px] bg-[var(--bg-page)] tactile-border">
+              <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+              <input
+                id="home-directory-search"
+                type="text"
+                autoComplete="off"
+                value={sectionSearch}
+                onChange={(e) => setSectionSearch(e.target.value)}
+                placeholder={t('directory.searchPlaceholder')}
+                className="min-w-0 flex-1 w-full min-h-[44px] bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
+              />
+              {sectionSearch && (
                 <button
-                  key={cat}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`min-h-[44px] px-3.5 rounded-[12px] text-xs sm:text-sm font-bold cursor-pointer tactile-press shrink-0 inline-flex items-center gap-2 ${
-                    active
-                      ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
-                  }`}
+                  onClick={() => setSectionSearch('')}
+                  aria-label={t('directory.clearQuery')}
+                  className="min-h-[34px] min-w-[34px] rounded-[8px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <TactileButton type="submit" variant="primary" size="sm" className="min-h-[46px] shrink-0">
+              <span>{t('hero.searchCta')}</span>
+              <ArrowRight className="w-4 h-4" />
+            </TactileButton>
+          </form>
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              {t('directory.quickJumpLabel')}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {visibleCategories.map((cat) => (
+                <Link
+                  key={cat}
+                  to={`/services?category=${cat}`}
+                  className="min-h-[40px] px-3.5 rounded-[11px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-bold"
                 >
                   <span>{t(`directory.categories.${cat}`)}</span>
                   <span className="px-1.5 py-0.5 rounded-[6px] bg-black/10 text-[11px] tabular-nums">
                     {categoryCounts[cat]}
                   </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Quick Audience / Role Filter Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] shrink-0 pr-1">
-              <Users className="w-3.5 h-3.5" />
-              {t('directory.roleFilterLabel')}:
-            </span>
-            {AUDIENCE_ROLES.map((role) => {
-              const active = selectedRole === role;
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedRole(active ? null : role)}
-                  className={`min-h-[36px] px-3 rounded-full text-xs font-bold cursor-pointer transition-colors shrink-0 ${
-                    active
-                      ? 'bg-[var(--brand-secondary)] text-white border-2 border-[#111111]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[1.5px] border-[var(--border-strong)]/60 hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {t(`directory.roles.${role}`)}
-                </button>
-              );
-            })}
-            {(search || selectedCategory !== 'all' || selectedRole) && (
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="min-h-[36px] px-3 rounded-full text-xs font-bold text-[var(--brand-secondary)] hover:underline cursor-pointer shrink-0 ml-auto"
-              >
-                {t('directory.resetFilters')}
-              </button>
-            )}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Service Cards Bento Grid */}
-        {filteredServices.length === 0 ? (
-          <div className="p-10 rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md text-center space-y-3">
-            <h3 className="text-lg font-bold">{t('directory.emptyTitle')}</h3>
-            <p className="text-sm text-[var(--text-secondary)]">{t('directory.emptyBody')}</p>
-            <TactileButton variant="primary" size="sm" onClick={resetAllFilters}>
-              {t('directory.clearSearch', { count: services.length })}
-            </TactileButton>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredServices.map((svc) => {
-              const accent = CATEGORY_ACCENTS[svc.category];
-              const Icon = ICON_MAP[svc.icon];
-              const pinned = isPinned(svc.slug);
-              const title = isTe ? svc.titleTe : svc.titleEn;
+        {/* Curated Top-6 Bento Grid (2×3 on desktop, exact ServiceCard size) */}
+        <div
+          data-testid="home-featured-grid"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
+          {featuredServices.map((svc) => (
+            <ServiceCard
+              key={svc.slug}
+              service={svc}
+              pinned={isPinned(svc.slug)}
+              onTogglePin={togglePin}
+            />
+          ))}
+        </div>
 
-              return (
-                <TiltCard key={svc.slug} maxTilt={3.5} className="h-full">
-                  <div className="h-full flex flex-col rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md tactile-press-md overflow-hidden group relative">
-                    {/* Colored Neo-Brutalist Header Strip */}
-                    <div
-                      className={`${accent.headerBg} ${accent.headerText} px-5 py-3.5 border-b-2 border-[var(--border-strong)] flex items-center justify-between gap-2`}
-                    >
-                      <span className="inline-flex items-center gap-2 min-w-0">
-                        <span className="w-9 h-9 rounded-[10px] bg-white text-[#111111] border-2 border-[#111111] inline-flex items-center justify-center shrink-0">
-                          <Icon className="w-5 h-5" />
-                        </span>
-                        <span className="text-xs font-bold uppercase tracking-wider truncate">
-                          {t(`directory.categories.${svc.category}`)}
-                        </span>
-                      </span>
-
-                      <div className="inline-flex items-center gap-1.5 shrink-0">
-                        <span className="px-2 py-0.5 rounded-full bg-white text-[#111111] border-[1.5px] border-[#111111] text-[10px] font-bold uppercase">
-                          {t(`directory.jurisdictions.${svc.jurisdiction}`)}
-                        </span>
-                        <button
-                          type="button"
-                          aria-pressed={pinned}
-                          aria-label={
-                            pinned
-                              ? t('directory.unpinService', { title })
-                              : t('directory.pinService', { title })
-                          }
-                          onClick={() => togglePin(svc.slug)}
-                          className={`min-h-[38px] min-w-[38px] rounded-[9px] border-[1.5px] border-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors ${
-                            pinned
-                              ? 'bg-[#111111] text-[#ffd84d]'
-                              : 'bg-white text-[#111111] hover:bg-[#ffd84d]'
-                          }`}
-                        >
-                          <Star className={`w-4 h-4 ${pinned ? 'fill-[#ffd84d]' : ''}`} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Card Body Link */}
-                    <Link
-                      to={`/service/${svc.slug}`}
-                      className="p-5 flex-1 flex flex-col justify-between gap-5"
-                    >
-                      <div className="space-y-2">
-                        <h3 className="text-lg sm:text-xl font-bold leading-snug text-[var(--text-primary)] group-hover:text-[var(--brand-secondary)] transition-colors">
-                          {title}
-                        </h3>
-                        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                          {isTe ? svc.taglineTe : svc.taglineEn}
-                        </p>
-                      </div>
-
-                      <div className="space-y-3.5 pt-3 border-t-2 border-dashed border-[var(--border-strong)]/25">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-secondary)] tabular-nums">
-                            <Clock className="w-3.5 h-3.5 shrink-0" />
-                            <span>{t('directory.slaBadge', { days: svc.slaDays })}</span>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-[8px] bg-[var(--bg-subtle)] tactile-border font-bold tabular-nums text-[var(--text-primary)] shrink-0">
-                            {t('directory.officialFee')}: {svc.officialFeeLabel}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between text-sm font-bold text-[var(--text-primary)]">
-                          <span>{t('directory.openGuide')}</span>
-                          <span className="w-8 h-8 rounded-[9px] bg-[var(--brand-primary)] text-[#111111] border-[1.5px] border-[#111111] inline-flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
-                            <ArrowRight className="w-4 h-4" />
-                          </span>
-                        </div>
-                      </div>
-                    </Link>
-                  </div>
-                </TiltCard>
-              );
-            })}
-          </div>
-        )}
+        {/* Prominent Explore All 50 CTA */}
+        <div className="pt-2 flex justify-center">
+          <Link
+            to="/services"
+            className="min-h-[52px] px-7 py-3.5 rounded-[14px] bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[5px_5px_0px_0px_var(--shadow-color)] tactile-press inline-flex items-center gap-2.5 font-display font-bold text-sm sm:text-base"
+          >
+            <span>
+              {t('directory.exploreAllCta', {
+                count: totalCount,
+                more: remainingCount,
+              })}
+            </span>
+            <ArrowRight className="w-5 h-5" />
+          </Link>
+        </div>
       </section>
 
       {/* 4. HOW CIVICEASE WORKS (3-STEP NUMBERED CARDS) */}
@@ -801,13 +541,13 @@ export function Home() {
             <p className="text-sm sm:text-base text-[#111111]/85">{t('ctaBanner.subtitle')}</p>
 
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href="#services"
+              <Link
+                to="/services"
                 className="min-h-[48px] px-6 py-3 rounded-[12px] bg-[#111111] text-[#faf7f0] border-2 border-[#111111] shadow-[4px_4px_0px_0px_#111111] tactile-press inline-flex items-center gap-2 font-bold text-sm sm:text-base"
               >
-                <span>{t('ctaBanner.primary', { count: services.length })}</span>
+                <span>{t('ctaBanner.primary', { count: totalCount })}</span>
                 <ArrowRight className="w-4 h-4" />
-              </a>
+              </Link>
               <Link
                 to="/service/indian-passport"
                 className="min-h-[48px] px-6 py-3 rounded-[12px] bg-white text-[#111111] border-2 border-[#111111] shadow-[4px_4px_0px_0px_#111111] tactile-press inline-flex items-center gap-2 font-bold text-sm sm:text-base"

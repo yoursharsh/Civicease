@@ -166,7 +166,7 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   transform: translateZ(24px);
 }
 
-/* Dual-band Trust Marquee */
+/* Single Edge-Faded Trust Strip */
 @keyframes civicease-marquee {
   from {
     transform: translateX(0);
@@ -176,21 +176,29 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   }
 }
 
+.marquee-edge-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+
 .marquee-track {
   display: flex;
   width: max-content;
-  animation: civicease-marquee 30s linear infinite;
+  animation: civicease-marquee 36s linear infinite;
 }
 
-.marquee-track-reverse {
-  display: flex;
-  width: max-content;
-  animation: civicease-marquee 34s linear infinite reverse;
-}
-
-.marquee-band:hover .marquee-track,
-.marquee-band:hover .marquee-track-reverse {
+.marquee-band:hover .marquee-track {
   animation-play-state: paused;
+}
+
+/* Hide scrollbars cleanly for mobile touch-swipe category docks */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Highlighted tilted pill word in headings (Elevora signature) */
@@ -252,8 +260,7 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
     transition: none !important;
   }
 
-  .marquee-track,
-  .marquee-track-reverse {
+  .marquee-track {
     animation: none !important;
   }
 

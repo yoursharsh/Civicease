@@ -111,7 +111,7 @@ function ServiceWorkspaceContent() {
               {t('workspace.retryLoad')}
             </button>
             <Link
-              to="/"
+              to="/services"
               className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border tactile-shadow-sm tactile-press font-bold"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -128,7 +128,7 @@ function ServiceWorkspaceContent() {
       <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
         <h1 className="text-2xl font-bold">{t('workspace.notFoundTitle')}</h1>
         <Link
-          to="/"
+          to="/services"
           className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] bg-[var(--brand-primary)] text-[#111111] tactile-border tactile-shadow-sm font-bold"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -193,7 +193,7 @@ function ServiceWorkspaceContent() {
         {/* Back link */}
         <div className="flex items-center no-print">
           <Link
-            to="/"
+            to="/services"
             className="min-h-[44px] px-3.5 rounded-[10px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm tactile-press inline-flex items-center gap-2 text-sm font-bold"
           >
             <ArrowLeft className="w-4 h-4" />
