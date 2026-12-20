@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: civicease-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: civicease
+      POSTGRES_PASSWORD: civicease_dev_password
+      POSTGRES_DB: civicease
+    ports:
+      - "5433:5432"
+    volumes:
+      - civicease_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U civicease -d civicease"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  civicease_pgdata:

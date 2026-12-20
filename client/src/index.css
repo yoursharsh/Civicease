@@ -1,0 +1,308 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg-page: #faf7f0;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2ede2;
+  --bg-dot: rgba(17, 17, 17, 0.065);
+  --text-primary: #111111;
+  --text-secondary: #55555f;
+  --brand-primary: #ffd84d;
+  --brand-secondary: #6c4bff;
+  --brand-accent: #7be0b6;
+  --brand-pink: #ff94d4;
+  --brand-sky: #8cc5ff;
+  --status-warn-bg: #fff2c6;
+  --status-warn-text: #111111;
+  --status-danger: #d92d20;
+  --status-danger-bg: #fee4e2;
+  --border-strong: #111111;
+  --shadow-color: #111111;
+  --nav-bg: rgba(250, 247, 240, 0.88);
+  --footer-bg: #111111;
+  --footer-text: #faf7f0;
+  --footer-muted: #d0d0dc;
+
+  --shadow-sm: 3px 3px 0px 0px var(--shadow-color);
+  --shadow-md: 5px 5px 0px 0px var(--shadow-color);
+  --shadow-lg: 8px 8px 0px 0px var(--shadow-color);
+
+  --font-display: 'Unbounded', 'Noto Sans Telugu', sans-serif;
+  --font-body: 'Instrument Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-page: #0f0f12;
+  --bg-surface: #18181d;
+  --bg-subtle: #22222a;
+  --bg-dot: rgba(250, 247, 240, 0.06);
+  --text-primary: #faf7f0;
+  --text-secondary: #a8a8b3;
+  --brand-primary: #ffd84d;
+  --brand-secondary: #7d63ff;
+  --brand-accent: #5ad4a4;
+  --brand-pink: #ff94d4;
+  --brand-sky: #7ebdff;
+  --status-warn-bg: #2a2310;
+  --status-warn-text: #fde68a;
+  --status-danger: #f97066;
+  --status-danger-bg: #321618;
+  --border-strong: #343440;
+  --shadow-color: #000000;
+  --nav-bg: rgba(15, 15, 18, 0.88);
+  --footer-bg: #08080a;
+  --footer-text: #faf7f0;
+  --footer-muted: #d0d0dc;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang='te'] {
+  --font-display: 'Noto Sans Telugu', 'Unbounded', sans-serif;
+  --font-body: 'Noto Sans Telugu', 'Instrument Sans', system-ui, sans-serif;
+  line-height: 1.72;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-page);
+  background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+  color: var(--text-primary);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+html[lang='te'] h1,
+html[lang='te'] h2,
+html[lang='te'] h3,
+html[lang='te'] .font-display {
+  letter-spacing: 0;
+  line-height: 1.28;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Global accessible focus ring */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--brand-secondary);
+  outline-offset: 3px;
+}
+
+/* Tactile elevation surfaces */
+.tactile-border {
+  border: 2px solid var(--border-strong);
+}
+
+.tactile-shadow-sm {
+  box-shadow: var(--shadow-sm);
+}
+
+.tactile-shadow-md {
+  box-shadow: var(--shadow-md);
+}
+
+.tactile-shadow-lg {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Physical press physics (hover only on hover-capable pointers so touch never latches) */
+.tactile-press {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 95ms ease-out, box-shadow 95ms ease-out, background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .tactile-press:not(:disabled):hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0px 0px var(--shadow-color);
+  }
+
+  .tactile-press-md:not(:disabled):hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0px 0px var(--shadow-color);
+  }
+}
+
+.tactile-press:not(:disabled):active,
+.tactile-press-md:not(:disabled):active {
+  transform: translate(3px, 3px);
+  box-shadow: 0px 0px 0px 0px var(--shadow-color);
+}
+
+html[data-theme='dark'] .tactile-focus-border:focus-within {
+  border-color: var(--brand-primary);
+}
+
+/* 3D Perspective Tilt wrapper */
+.tilt-stage {
+  perspective: 1000px;
+}
+
+.tilt-surface {
+  transform-style: preserve-3d;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  will-change: transform;
+}
+
+.tilt-float {
+  transform: translateZ(24px);
+}
+
+/* Dual-band Trust Marquee */
+@keyframes civicease-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: civicease-marquee 30s linear infinite;
+}
+
+.marquee-track-reverse {
+  display: flex;
+  width: max-content;
+  animation: civicease-marquee 34s linear infinite reverse;
+}
+
+.marquee-band:hover .marquee-track,
+.marquee-band:hover .marquee-track-reverse {
+  animation-play-state: paused;
+}
+
+/* Highlighted tilted pill word in headings (Elevora signature) */
+.pill-highlight {
+  display: inline-block;
+  padding: 0.04em 0.32em 0.08em;
+  border: 2px solid #111111;
+  border-radius: 14px;
+  box-shadow: 4px 4px 0px 0px #111111;
+  transform: rotate(-1.5deg);
+  line-height: 1.05;
+}
+
+/* Modal scroll containment */
+.scroll-contain {
+  overscroll-behavior: contain;
+}
+
+/* Tactile Range Slider (filled-left / unfilled-right gradient set inline) */
+.tactile-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.tactile-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--brand-primary);
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px 0px var(--shadow-color);
+  cursor: pointer;
+}
+
+.tactile-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--brand-primary);
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px 0px var(--shadow-color);
+  cursor: pointer;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tilt-surface {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .marquee-track,
+  .marquee-track-reverse {
+    animation: none !important;
+  }
+
+  .tactile-press,
+  .tactile-press-md {
+    transition: background-color 120ms ease, border-color 120ms ease !important;
+  }
+
+  .tactile-press:hover,
+  .tactile-press:active,
+  .tactile-press-md:hover,
+  .tactile-press-md:active {
+    transform: none !important;
+  }
+}
+
+/* Clean 1-Page A4 Print Checklist */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-flat {
+    box-shadow: none !important;
+    transform: none !important;
+    border: 1px solid #333333 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    break-inside: avoid;
+  }
+
+  a[href]::after {
+    content: "";
+  }
+}

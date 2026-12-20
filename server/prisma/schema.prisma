@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ServiceCategory {
+  IDENTITY
+  TRANSPORT
+  CERTIFICATES
+  SCHOLARSHIPS
+  WELFARE
+  HEALTHCARE
+}
+
+enum UserRole {
+  CITIZEN
+  ADMIN
+}
+
+enum ReportIssueType {
+  FEE_CHANGED
+  DOC_CHANGED
+  BROKEN_LINK
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+}
+
+model Service {
+  id                 String          @id @default(cuid())
+  slug               String          @unique
+  category           ServiceCategory
+  titleEn            String
+  titleTe            String
+  summaryEn          String
+  summaryTe          String
+  officialPortalUrl  String
+  estimatedTimeEn    String
+  estimatedTimeTe    String
+  feesJson           Json
+  decisionTreeJson   Json
+  stepsJson          Json
+  documentsJson      Json
+  rejectionTrapsJson Json
+  searchAliases      String[]        @default([])
+  lastVerifiedAt     DateTime
+  isActive           Boolean         @default(true)
+  updatedAt          DateTime        @updatedAt
+
+  progressRecords    UserProgress[]
+  reports            OutdatedReport[]
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  role          UserRole       @default(CITIZEN)
+  preferredLang String         @default("en")
+  createdAt     DateTime       @default(now())
+
+  progress      UserProgress[]
+}
+
+model UserProgress {
+  id            String   @id @default(cuid())
+  userId        String
+  serviceSlug   String
+  answersJson   Json     @default("{}")
+  checkedDocIds String[] @default([])
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service       Service  @relation(fields: [serviceSlug], references: [slug], onDelete: Cascade)
+
+  @@unique([userId, serviceSlug])
+}
+
+model OutdatedReport {
+  id            String          @id @default(cuid())
+  serviceSlug   String
+  issueType     ReportIssueType
+  description   String
+  reporterEmail String?
+  status        ReportStatus    @default(OPEN)
+  createdAt     DateTime        @default(now())
+
+  service       Service         @relation(fields: [serviceSlug], references: [slug], onDelete: Cascade)
+}
