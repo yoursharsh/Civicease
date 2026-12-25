@@ -200,7 +200,12 @@ export function Home() {
                     </kbd>
                   )}
                 </div>
-                <TactileButton type="submit" variant="secondary" size="md" className="shrink-0">
+                <TactileButton
+                  type="submit"
+                  variant="secondary"
+                  size="md"
+                  className="shrink-0 !bg-[#6366F1] hover:!bg-[#4F46E5] !text-[#FFFFFF] focus-visible:outline-[#6366F1]"
+                >
                   <span>{t('hero.searchCta')}</span>
                   <ArrowRight className="w-4 h-4" />
                 </TactileButton>
@@ -359,7 +364,12 @@ export function Home() {
                 </button>
               )}
             </div>
-            <TactileButton type="submit" variant="primary" size="sm" className="min-h-[46px] shrink-0">
+            <TactileButton
+              type="submit"
+              variant="secondary"
+              size="sm"
+              className="min-h-[46px] shrink-0 !bg-[#6366F1] hover:!bg-[#4F46E5] !text-[#FFFFFF] focus-visible:outline-[#6366F1]"
+            >
               <span>{t('hero.searchCta')}</span>
               <ArrowRight className="w-4 h-4" />
             </TactileButton>
@@ -369,12 +379,12 @@ export function Home() {
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               {t('directory.quickJumpLabel')}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
               {visibleCategories.map((cat) => (
                 <Link
                   key={cat}
                   to={`/services?category=${cat}`}
-                  className="min-h-[40px] px-3.5 rounded-[11px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-bold"
+                  className="min-h-[40px] px-3 lg:px-2.5 xl:px-3 rounded-[11px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-bold whitespace-nowrap shrink-0"
                 >
                   <span>{t(`directory.categories.${cat}`)}</span>
                   <span className="px-1.5 py-0.5 rounded-[6px] bg-black/10 text-[11px] tabular-nums">
@@ -461,7 +471,7 @@ export function Home() {
       {/* 5. ACCORDION FAQ SECTION (ELEVORA SPLIT LAYOUT) */}
       <section id="faq" className="max-w-[1180px] mx-auto px-4 sm:px-6 py-16 lg:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
+          <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24 lg:self-start">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
               <span className="w-2.5 h-2.5 rounded-full bg-[var(--brand-secondary)] border border-[#111111]" />
               {t('faq.eyebrow')}
@@ -550,7 +560,7 @@ export function Home() {
               </Link>
               <Link
                 to="/service/indian-passport"
-                className="min-h-[48px] px-6 py-3 rounded-[12px] bg-white text-[#111111] border-2 border-[#111111] shadow-[4px_4px_0px_0px_#111111] tactile-press inline-flex items-center gap-2 font-bold text-sm sm:text-base"
+                className="min-h-[48px] px-6 py-3 rounded-[12px] bg-transparent hover:bg-[#111111]/10 active:bg-[#111111]/15 text-[#111111] border-2 border-[#111111] transition-colors inline-flex items-center gap-2 font-bold text-sm sm:text-base"
               >
                 {t('ctaBanner.secondary')}
               </Link>

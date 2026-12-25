@@ -53,13 +53,7 @@ export function HeroPreviewCard() {
   const pct = Math.round((checked.length / DEMO_ITEMS.length) * 100);
 
   return (
-    <TiltCard maxTilt={5.5} className="relative pt-4 pb-6 px-1 sm:px-3">
-      {/* Floating top-right tilted pink sticker */}
-      <div className="tilt-float hidden sm:inline-flex items-center gap-1.5 absolute -top-1 right-2 z-20 px-3 py-1.5 rounded-[10px] bg-[var(--brand-pink)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_#111111] rotate-3 text-xs font-bold">
-        <Sparkles className="w-3.5 h-3.5" />
-        {t('hero.previewSticker')}
-      </div>
-
+    <TiltCard maxTilt={5.5} className="relative">
       {/* Main Browser-framed Readiness Board */}
       <div className="rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-lg overflow-hidden">
         {/* Mint Top Bar */}
@@ -154,18 +148,22 @@ export function HeroPreviewCard() {
             <span>{t('hero.previewOpenFull')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
+
+          {/* Unified Internal Metadata Footer */}
+          <div className="pt-3 border-t-2 border-dashed border-[var(--border-strong)]/20 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--brand-secondary)] shrink-0" />
+              {t('hero.previewSticker')}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <WifiOff className="w-3.5 h-3.5 text-[var(--brand-secondary)] shrink-0" />
+              {t('hero.previewBadge')}
+            </span>
+            <span className="px-2 py-0.5 rounded-[6px] bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)]/40 font-display text-[11px] tabular-nums">
+              {t('hero.previewFree')}
+            </span>
+          </div>
         </div>
-      </div>
-
-      {/* Floating bottom-left Violet pill */}
-      <div className="tilt-float hidden sm:inline-flex items-center gap-1.5 absolute bottom-1 left-0 z-20 px-3.5 py-1.5 rounded-full bg-[var(--brand-secondary)] text-white border-2 border-[#111111] shadow-[3px_3px_0px_0px_#111111] text-xs font-bold">
-        <WifiOff className="w-3.5 h-3.5" />
-        {t('hero.previewBadge')}
-      </div>
-
-      {/* Floating bottom-right Yellow badge */}
-      <div className="tilt-float hidden sm:flex items-center justify-center absolute -bottom-1 right-0 z-20 px-3.5 py-2 rounded-[14px] bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_#111111] -rotate-6 text-xs font-display font-bold">
-        {t('hero.previewFree')}
       </div>
     </TiltCard>
   );
