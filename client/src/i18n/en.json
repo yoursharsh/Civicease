@@ -126,6 +126,10 @@
     "titleStart": "Questions?",
     "titleHighlight": "Answers.",
     "subtitle": "Clear facts about how CivicEase works, privacy, and official government fees.",
+    "helpTitle": "Application stuck or file too big?",
+    "helpBody": "Use our free offline tools to compress portal uploads or draft a statutory ₹0–₹10 RTI application.",
+    "helpRescueCta": "Rescue / Free RTI",
+    "helpPrepCta": "Prep & Compress Docs",
     "items": [
       {
         "q": "Is CivicEase an official government website?",

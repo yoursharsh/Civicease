@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CheckCircle2, Minus, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FileStack, LifeBuoy, Minus, Plus, Search, X } from 'lucide-react';
 import {
   CATALOG_BY_SLUG,
   CATALOG_INDEX,
@@ -487,6 +487,36 @@ export function Home() {
               </span>
             </h2>
             <p className="text-sm sm:text-base text-[var(--text-secondary)]">{t('faq.subtitle')}</p>
+
+            {/* Compact Bilingual Help Card to balance FAQ column height */}
+            <div className="pt-2">
+              <div className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-5 space-y-3.5">
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-[var(--text-primary)] leading-snug">
+                    {t('faq.helpTitle')}
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {t('faq.helpBody')}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  <Link
+                    to="/rescue"
+                    className="min-h-[42px] px-3.5 rounded-[10px] bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[2px_2px_0px_0px_var(--shadow-color)] tactile-press inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold"
+                  >
+                    <LifeBuoy className="w-4 h-4 shrink-0" />
+                    <span>{t('faq.helpRescueCta')}</span>
+                  </Link>
+                  <Link
+                    to="/prep-studio"
+                    className="min-h-[42px] px-3.5 rounded-[10px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)] transition-colors inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold"
+                  >
+                    <FileStack className="w-4 h-4 shrink-0" />
+                    <span>{t('faq.helpPrepCta')}</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="lg:col-span-7 space-y-3.5">
