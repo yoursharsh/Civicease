@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowRight,
   Baby,
   BadgeCheck,
   Car,
+  ChevronRight,
   Clock,
   CreditCard,
   FileBadge2,
@@ -138,11 +138,9 @@ export function ServiceCard({ service, pinned, onTogglePin }: ServiceCardProps) 
               </span>
             </div>
 
-            <div className="flex items-center justify-between text-sm font-bold text-[var(--text-primary)]">
+            <div className="flex items-center justify-between text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-secondary)] transition-colors">
               <span>{t('directory.openGuide')}</span>
-              <span className="w-8 h-8 rounded-[9px] bg-[var(--brand-primary)] text-[#111111] border-[1.5px] border-[#111111] inline-flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
-                <ArrowRight className="w-4 h-4" />
-              </span>
+              <ChevronRight className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--brand-secondary)] group-hover:translate-x-0.5 transition-all shrink-0" />
             </div>
           </div>
         </Link>

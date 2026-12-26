@@ -35,7 +35,6 @@ export function Home() {
   const heroFormRef = useRef<HTMLFormElement | null>(null);
   const [heroSearch, setHeroSearch] = useState('');
   const [heroDropdownOpen, setHeroDropdownOpen] = useState(false);
-  const [sectionSearch, setSectionSearch] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number>(0);
 
   // Instant search keyboard shortcut: '/' or Ctrl+K / Cmd+K
@@ -108,11 +107,6 @@ export function Home() {
     navigateToDirectorySearch(heroSearch);
   };
 
-  const handleSectionSearchSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    navigateToDirectorySearch(sectionSearch);
-  };
-
   const marqueeTop = t('marquee.top', { returnObjects: true }) as string[];
   const howSteps = t('howItWorks.steps', { returnObjects: true }) as Array<{
     title: string;
@@ -140,7 +134,7 @@ export function Home() {
               style={{ fontSize: 'clamp(2.15rem, 4.7vw, 3.85rem)' }}
             >
               {t('hero.titleStart')}{' '}
-              <span className="pill-highlight bg-[var(--brand-pink)] text-[#111111]">
+              <span className="underline decoration-[var(--brand-primary)] decoration-[0.14em] underline-offset-[0.12em] [text-decoration-skip-ink:none]">
                 {t('hero.titleHighlight')}
               </span>{' '}
               {t('hero.titleEnd')}
@@ -333,53 +327,23 @@ export function Home() {
           <OfflinePackButton align="end" />
         </div>
 
-        {/* Compact Directory Search + Wrap-Friendly 8-Category Jump Dock (Zero Scrollbar) */}
-        <div className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-4 sm:p-5 space-y-4">
-          <form
-            onSubmit={handleSectionSearchSubmit}
-            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
-          >
-            <label htmlFor="home-directory-search" className="sr-only">
-              {t('directory.searchPlaceholder')}
-            </label>
-            <div className="tactile-focus-border flex items-center gap-2 min-w-0 flex-1 px-3 rounded-[12px] bg-[var(--bg-page)] tactile-border">
-              <Search className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-              <input
-                id="home-directory-search"
-                type="text"
-                autoComplete="off"
-                value={sectionSearch}
-                onChange={(e) => setSectionSearch(e.target.value)}
-                placeholder={t('directory.searchPlaceholder')}
-                className="min-w-0 flex-1 w-full min-h-[44px] bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
-              />
-              {sectionSearch && (
-                <button
-                  type="button"
-                  onClick={() => setSectionSearch('')}
-                  aria-label={t('directory.clearQuery')}
-                  className="min-h-[34px] min-w-[34px] rounded-[8px] inline-flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            <TactileButton
-              type="submit"
-              variant="secondary"
-              size="sm"
-              className="min-h-[46px] shrink-0 !bg-[#6366F1] hover:!bg-[#4F46E5] !text-[#FFFFFF] focus-visible:outline-[#6366F1]"
-            >
-              <span>{t('hero.searchCta')}</span>
-              <ArrowRight className="w-4 h-4" />
-            </TactileButton>
-          </form>
-
+        {/* Compact Category Jump Dock (Zero Scrollbar, Active All State) */}
+        <div className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-4 sm:p-5">
           <div className="space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               {t('directory.quickJumpLabel')}
             </div>
             <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+              <Link
+                to="/services"
+                aria-current="page"
+                className="min-h-[40px] px-3 lg:px-2.5 xl:px-3 rounded-[11px] bg-[var(--text-primary)] text-[var(--bg-surface)] border-2 border-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-bold whitespace-nowrap shrink-0"
+              >
+                <span>{t('directory.all')}</span>
+                <span className="px-1.5 py-0.5 rounded-[6px] bg-white/20 text-[11px] tabular-nums">
+                  {totalCount}
+                </span>
+              </Link>
               {visibleCategories.map((cat) => (
                 <Link
                   key={cat}
@@ -444,7 +408,7 @@ export function Home() {
               style={{ fontSize: 'clamp(1.75rem, 3.2vw, 2.65rem)' }}
             >
               {t('howItWorks.titleStart')}{' '}
-              <span className="pill-highlight bg-[var(--brand-accent)] text-[#111111]">
+              <span className="pill-highlight bg-[var(--brand-primary)] text-[#111111]">
                 {t('howItWorks.titleHighlight')}
               </span>{' '}
               {t('howItWorks.titleEnd')}
@@ -482,7 +446,7 @@ export function Home() {
             >
               {t('faq.titleStart')}
               <br />
-              <span className="pill-highlight bg-[var(--brand-accent)] text-[#111111] mt-2">
+              <span className="pill-highlight bg-[var(--brand-primary)] text-[#111111] mt-2">
                 {t('faq.titleHighlight')}
               </span>
             </h2>
@@ -502,14 +466,14 @@ export function Home() {
                 <div className="flex flex-wrap gap-2.5">
                   <Link
                     to="/rescue"
-                    className="min-h-[42px] px-3.5 rounded-[10px] bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[2px_2px_0px_0px_var(--shadow-color)] tactile-press inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold"
+                    className="min-h-[42px] px-3.5 rounded-[10px] bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)] transition-colors inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold"
                   >
                     <LifeBuoy className="w-4 h-4 shrink-0" />
                     <span>{t('faq.helpRescueCta')}</span>
                   </Link>
                   <Link
                     to="/prep-studio"
-                    className="min-h-[42px] px-3.5 rounded-[10px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)] transition-colors inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold"
+                    className="min-h-[42px] px-3.5 rounded-[10px] bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)] transition-colors inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold"
                   >
                     <FileStack className="w-4 h-4 shrink-0" />
                     <span>{t('faq.helpPrepCta')}</span>
