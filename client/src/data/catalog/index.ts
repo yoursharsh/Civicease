@@ -873,6 +873,32 @@ async function waitBrieflyForServiceWorkerReady(timeoutMs = 400): Promise<void> 
   }
 }
 
+function getSafeCacheStorage(): CacheStorage | null {
+  try {
+    if (typeof window === 'undefined' || !('caches' in window)) {
+      return null;
+    }
+    const storage = window.caches;
+    if (!storage || typeof storage.open !== 'function' || typeof storage.has !== 'function') {
+      return null;
+    }
+    return storage;
+  } catch {
+    return null;
+  }
+}
+
+function isStorageAccessOrQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const name = 'name' in err && typeof err.name === 'string' ? err.name : '';
+  return (
+    name === 'QuotaExceededError' ||
+    name === 'SecurityError' ||
+    name === 'InvalidStateError' ||
+    name === 'NS_ERROR_DOM_QUOTA_REACHED'
+  );
+}
+
 export async function isCatalogPackPersisted(
   expectedUrls?: readonly string[],
 ): Promise<boolean> {
@@ -881,13 +907,14 @@ export async function isCatalogPackPersisted(
     : getCurrentBuildCatalogUrls();
   if (!manifest) return false;
 
-  if (typeof window === 'undefined' || !('caches' in window) || !window.caches) {
+  const storage = getSafeCacheStorage();
+  if (!storage) {
     return false;
   }
   try {
-    const exists = await window.caches.has(CATALOG_CACHE_NAME);
+    const exists = await storage.has(CATALOG_CACHE_NAME);
     if (!exists) return false;
-    const cache = await window.caches.open(CATALOG_CACHE_NAME);
+    const cache = await storage.open(CATALOG_CACHE_NAME);
     const keys = await cache.keys();
     const cachedUrls = new Set(
       keys.map((req) => normalizeCacheUrl(req.url)).filter((u): u is string => Boolean(u)),
@@ -925,7 +952,8 @@ export async function prefetchAllCatalogChunks(
     onProgress?.(loaded, total);
   }
 
-  if (typeof window === 'undefined' || !('caches' in window) || !window.caches) {
+  const storage = getSafeCacheStorage();
+  if (!storage) {
     return { persisted: false, cachedCount: 0, total, reason: 'cache-unavailable' };
   }
 
@@ -937,18 +965,22 @@ export async function prefetchAllCatalogChunks(
   }
 
   try {
-    const cache = await window.caches.open(CATALOG_CACHE_NAME);
+    const cache = await storage.open(CATALOG_CACHE_NAME);
     const existingKeys = await cache.keys();
     const existingUrls = new Set(
       existingKeys.map((req) => normalizeCacheUrl(req.url)).filter((u): u is string => Boolean(u)),
     );
     const expectedSet = new Set(manifest);
+    let storageErrorEncountered = false;
 
     for (const expectedUrl of manifest) {
       if (!existingUrls.has(expectedUrl)) {
         try {
           await cache.add(expectedUrl);
-        } catch {
+        } catch (err) {
+          if (isStorageAccessOrQuotaError(err)) {
+            storageErrorEncountered = true;
+          }
           // Do not mark as persisted unless verified in cache.keys() below
         }
       }
@@ -973,9 +1005,208 @@ export async function prefetchAllCatalogChunks(
     const cachedCount = manifest.filter((expectedUrl) => verifiedUrls.has(expectedUrl)).length;
 
     if (cachedCount === total) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('civicease-catalog-cache-updated'));
+      }
       return { persisted: true, cachedCount, total };
     }
-    return { persisted: false, cachedCount, total, reason: 'incomplete' };
+    return {
+      persisted: false,
+      cachedCount,
+      total,
+      reason: storageErrorEncountered ? 'cache-unavailable' : 'incomplete',
+    };
+  } catch {
+    return { persisted: false, cachedCount: 0, total, reason: 'cache-unavailable' };
+  }
+}
+
+export function getCategoriesForSlugs(slugs: readonly string[]): CatalogCategoryId[] {
+  const seen = new Set<CatalogCategoryId>();
+  for (const slug of slugs) {
+    const summary = CATALOG_BY_SLUG.get(slug);
+    if (summary) {
+      seen.add(summary.category);
+    }
+  }
+  return CATALOG_CATEGORIES.filter((cat) => seen.has(cat));
+}
+
+function getCurrentBuildCatalogUrlMap(
+  expectedUrls?: readonly string[],
+): Map<CatalogCategoryId, string> | null {
+  const manifest = expectedUrls
+    ? parseValidCatalogManifestUrls(expectedUrls)
+    : getCurrentBuildCatalogUrls();
+  if (!manifest) return null;
+  const map = new Map<CatalogCategoryId, string>();
+  CATALOG_CATEGORIES.forEach((cat, idx) => {
+    map.set(cat, manifest[idx]);
+  });
+  return map;
+}
+
+export interface CategorySubsetCacheStatus {
+  persisted: boolean;
+  cachedCategories: CatalogCategoryId[];
+  missingCategories: CatalogCategoryId[];
+  reason?: 'empty' | 'cache-unavailable' | 'manifest-missing';
+}
+
+export async function areCatalogCategoriesPersisted(
+  categories: readonly CatalogCategoryId[],
+  expectedUrls?: readonly string[],
+): Promise<CategorySubsetCacheStatus> {
+  const unique = CATALOG_CATEGORIES.filter((cat) => categories.includes(cat));
+  if (unique.length === 0) {
+    return { persisted: false, cachedCategories: [], missingCategories: [], reason: 'empty' };
+  }
+
+  const urlMap = getCurrentBuildCatalogUrlMap(expectedUrls);
+  if (!urlMap) {
+    return {
+      persisted: false,
+      cachedCategories: [],
+      missingCategories: unique,
+      reason: 'manifest-missing',
+    };
+  }
+
+  const storage = getSafeCacheStorage();
+  if (!storage) {
+    return {
+      persisted: false,
+      cachedCategories: [],
+      missingCategories: unique,
+      reason: 'cache-unavailable',
+    };
+  }
+
+  try {
+    const exists = await storage.has(CATALOG_CACHE_NAME);
+    if (!exists) {
+      return { persisted: false, cachedCategories: [], missingCategories: unique };
+    }
+    const cache = await storage.open(CATALOG_CACHE_NAME);
+    const keys = await cache.keys();
+    const cachedUrls = new Set(
+      keys.map((req) => normalizeCacheUrl(req.url)).filter((u): u is string => Boolean(u)),
+    );
+
+    const cachedCategories: CatalogCategoryId[] = [];
+    const missingCategories: CatalogCategoryId[] = [];
+    for (const cat of unique) {
+      const expectedUrl = urlMap.get(cat);
+      if (expectedUrl && cachedUrls.has(expectedUrl)) {
+        cachedCategories.push(cat);
+      } else {
+        missingCategories.push(cat);
+      }
+    }
+
+    return {
+      persisted: missingCategories.length === 0,
+      cachedCategories,
+      missingCategories,
+    };
+  } catch {
+    return {
+      persisted: false,
+      cachedCategories: [],
+      missingCategories: unique,
+      reason: 'cache-unavailable',
+    };
+  }
+}
+
+export async function prefetchCatalogCategories(
+  categories: readonly CatalogCategoryId[],
+  onProgress?: (loaded: number, total: number) => void,
+  expectedUrls?: readonly string[],
+): Promise<OfflinePackResult> {
+  const unique = CATALOG_CATEGORIES.filter((cat) => categories.includes(cat));
+  const total = unique.length;
+  if (total === 0) {
+    return { persisted: false, cachedCount: 0, total: 0, reason: 'incomplete' };
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const check = await areCatalogCategoriesPersisted(unique, expectedUrls);
+    if (check.persisted) {
+      onProgress?.(total, total);
+      return { persisted: true, cachedCount: total, total };
+    }
+    return {
+      persisted: false,
+      cachedCount: check.cachedCategories.length,
+      total,
+      reason: check.reason === 'cache-unavailable' ? 'cache-unavailable' : 'offline',
+    };
+  }
+
+  await waitBrieflyForServiceWorkerReady();
+
+  let loaded = 0;
+  for (const category of unique) {
+    const chunkServices = await loadCategoryChunk(category);
+    for (const svc of chunkServices) {
+      blueprintCache.set(svc.slug, svc);
+    }
+    loaded += 1;
+    onProgress?.(loaded, total);
+  }
+
+  const storage = getSafeCacheStorage();
+  if (!storage) {
+    return { persisted: false, cachedCount: 0, total, reason: 'cache-unavailable' };
+  }
+
+  const urlMap = getCurrentBuildCatalogUrlMap(expectedUrls);
+  if (!urlMap) {
+    return { persisted: false, cachedCount: 0, total, reason: 'incomplete' };
+  }
+
+  try {
+    const cache = await storage.open(CATALOG_CACHE_NAME);
+    const existingKeys = await cache.keys();
+    const existingUrls = new Set(
+      existingKeys.map((req) => normalizeCacheUrl(req.url)).filter((u): u is string => Boolean(u)),
+    );
+    let storageErrorEncountered = false;
+
+    // Add ONLY missing current-build category URLs for this subset; NEVER delete other cached categories
+    for (const cat of unique) {
+      const targetUrl = urlMap.get(cat);
+      if (targetUrl && !existingUrls.has(targetUrl)) {
+        try {
+          await cache.add(targetUrl);
+        } catch (err) {
+          if (isStorageAccessOrQuotaError(err)) {
+            storageErrorEncountered = true;
+          }
+          // Verify actual presence below before reporting persisted
+        }
+      }
+    }
+
+    const verifiedKeys = await cache.keys();
+    const verifiedUrls = new Set(
+      verifiedKeys.map((req) => normalizeCacheUrl(req.url)).filter((u): u is string => Boolean(u)),
+    );
+    const cachedCount = unique.filter((cat) => {
+      const targetUrl = urlMap.get(cat);
+      return Boolean(targetUrl && verifiedUrls.has(targetUrl));
+    }).length;
+
+    if (cachedCount === total) {
+      return { persisted: true, cachedCount, total };
+    }
+    return {
+      persisted: false,
+      cachedCount,
+      total,
+      reason: storageErrorEncountered ? 'cache-unavailable' : 'incomplete',
+    };
   } catch {
     return { persisted: false, cachedCount: 0, total, reason: 'cache-unavailable' };
   }

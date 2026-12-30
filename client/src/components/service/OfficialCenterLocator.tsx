@@ -85,10 +85,10 @@ export function OfficialCenterLocator({ serviceSlug, lang }: OfficialCenterLocat
   return (
     <section
       aria-labelledby="center-locator-heading"
-      className="no-print rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-5 space-y-4"
+      className="no-print rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-5 space-y-4"
     >
       <div className="space-y-1">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
           <MapPin className="w-3.5 h-3.5" />
           {t(`centerLocator.types.${centerType}`)}
         </span>
@@ -189,7 +189,7 @@ export function OfficialCenterLocator({ serviceSlug, lang }: OfficialCenterLocat
               href={buildAreaMapsSearchUrl(centerType, activeQuery)}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full min-h-[44px] px-3.5 rounded-[10px] bg-[var(--brand-secondary)] text-white border-[1.5px] border-[#111111] tactile-press inline-flex items-center justify-center gap-2 text-xs font-bold"
+              className="w-full min-h-[44px] px-3.5 rounded-[10px] bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)] text-white border border-transparent tactile-press inline-flex items-center justify-center gap-2 text-xs font-semibold"
             >
               <Search className="w-3.5 h-3.5" />
               <span>{t('centerLocator.searchMapsNear', { query: activeQuery })}</span>
@@ -209,7 +209,7 @@ export function OfficialCenterLocator({ serviceSlug, lang }: OfficialCenterLocat
             href={buildNearbyMapsSearchUrl(centerType, state.lat, state.lng)}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-bold text-[var(--brand-secondary)] hover:underline inline-flex items-center gap-1"
+            className="text-xs font-semibold text-[var(--accent-text)] hover:underline inline-flex items-center gap-1"
           >
             {t('centerLocator.searchAllNearby')}
             <ExternalLink className="w-3 h-3" />
@@ -235,7 +235,7 @@ export function OfficialCenterLocator({ serviceSlug, lang }: OfficialCenterLocat
                   {isTe ? center.nameTe : center.nameEn}
                 </h3>
                 {typeof center.distanceKm === 'number' && (
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--brand-accent)] text-[#111111] border border-[#111111] text-[11px] font-bold tabular-nums shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--border-default)] text-[11px] font-semibold tabular-nums shrink-0">
                     {t('centerLocator.distanceAway', { km: center.distanceKm.toFixed(1) })}
                   </span>
                 )}
@@ -255,7 +255,7 @@ export function OfficialCenterLocator({ serviceSlug, lang }: OfficialCenterLocat
                 href={directionsHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] px-3 rounded-[9px] bg-[var(--bg-surface)] text-[var(--text-primary)] border-[1.5px] border-[var(--border-strong)] hover:bg-[var(--brand-primary)] hover:text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold transition-colors"
+                className="min-h-[40px] px-3 rounded-[9px] bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)] inline-flex items-center gap-1.5 text-xs font-semibold transition-colors"
               >
                 <Navigation className="w-3.5 h-3.5" />
                 <span>

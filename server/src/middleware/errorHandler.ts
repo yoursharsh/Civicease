@@ -13,6 +13,19 @@ export class AppError extends Error {
   }
 }
 
+function isMalformedJsonError(err: unknown): boolean {
+  if (!(err instanceof SyntaxError)) return false;
+  const parserErr = err as SyntaxError & {
+    type?: unknown;
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  return (
+    parserErr.type === 'entity.parse.failed' ||
+    ((parserErr.status === 400 || parserErr.statusCode === 400) && 'body' in parserErr)
+  );
+}
+
 export function errorHandler(
   err: unknown,
   _req: Request,
@@ -49,9 +62,15 @@ export function errorHandler(
   if (
     typeof err === 'object' &&
     err !== null &&
-    ('type' in err && (err as { type?: string }).type === 'entity.too.large')
+    'type' in err &&
+    (err as { type?: unknown }).type === 'entity.too.large'
   ) {
     res.status(413).json({ error: 'Request payload too large' });
+    return;
+  }
+
+  if (isMalformedJsonError(err)) {
+    res.status(400).json({ error: 'Invalid JSON body' });
     return;
   }
 

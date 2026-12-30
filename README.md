@@ -101,17 +101,17 @@ More detail lives in [PRD.md](./PRD.md), [DESIGN.md](./DESIGN.md) and [ARCHITECT
 </details>
 
 <details>
-<summary>💾 <b>RUN IT YOURSELF</b></summary>
+<summary>💾 <b>RUN IT YOURSELF & DEPLOYMENT</b></summary>
 
 <br>
 
-You'll need Node.js 20+ and Docker (or a free Neon database URL).
+You'll need **Node.js 20+** (Node 24 LTS recommended) and Docker (or a free Neon PostgreSQL URL).
 
 ```bash
-# 1. Start the database
+# 1. Start the local database
 docker compose up -d --wait
 
-# 2. Start the backend
+# 2. Start the backend (rootDir: server)
 cd server
 cp .env.example .env
 npm install
@@ -119,15 +119,21 @@ npx prisma migrate dev
 npm run prisma:seed
 npm run dev
 
-# 3. Start the frontend (in a second terminal)
+# 3. Start the frontend (rootDir: client, in a second terminal)
 cd client
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** and you're in.
+Open **http://localhost:5173** and you're in. Run tests with `npm test` and linting with `npm run lint` inside `client` or `server`.
 
-Run the tests with `npm test` inside `client` or `server`.
+#### Production Deployment Notes
+
+- **Frontend (`client/` — Vercel or Cloudflare Pages):** Set root directory to `client`. Leave `VITE_API_BASE_URL` unset for 100% standalone/offline mode, or set it to your deployed backend origin for connected mode. SPA deep links are preserved via `client/vercel.json` and `client/public/_redirects`, alongside the Workbox PWA navigation fallback.
+- **Backend (`server/` — Render via `render.yaml`):** Set root directory to `server`. Build runs `npm ci --include=dev && npx prisma generate && npm run build`; start runs `npx prisma migrate deploy && npm start`.
+- **Fresh Database Initialization:** `render.yaml` checks `GET /api/v1/health` (DB connectivity) so fresh deployments do not deadlock before catalog initialization. After the first deploy, run `npm run prisma:seed` once explicitly from `server/` (with `ADMIN_PASSWORD` configured) to populate the 50 canonical guides, then verify `GET /api/v1/health/ready` returns HTTP `200` (`catalog: "initialized"`).
+- **Protecting Existing Databases:** `npm run prisma:seed` is non-destructive (`update: {}`)—it inserts only missing service slugs and never overwrites admin edits, verification timestamps, or intentionally inactive guides. To apply reviewed copy updates to an already-seeded guide, use the admin `PATCH /api/v1/admin/services/:slug` API or a deliberate one-time maintenance script rather than destructive reseeding.
+- **Request Body Limits:** Public, citizen, and authentication endpoints enforce a strict `16 KB` JSON body limit (HTTP `413` above limit). Authenticated administrator service mutations (`POST /api/v1/admin/services` and `PATCH /api/v1/admin/services/:slug`) enforce `authRateLimiter` + `requireAdmin` first and then allow up to `32 KB` so all 50 full bilingual service blueprints can be created or updated safely.
 
 </details>
 

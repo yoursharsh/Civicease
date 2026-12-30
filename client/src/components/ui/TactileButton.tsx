@@ -11,22 +11,22 @@ interface TactileButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--brand-primary)] text-[#111111] tactile-border tactile-shadow-sm tactile-press',
+    'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)]/40 tactile-shadow-sm tactile-press hover:brightness-95',
   secondary:
-    'bg-[var(--brand-secondary)] text-white tactile-border tactile-shadow-sm tactile-press',
+    'bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)] text-white border border-transparent tactile-shadow-sm tactile-press',
   accent:
-    'bg-[var(--brand-accent)] text-[#111111] tactile-border tactile-shadow-sm tactile-press',
+    'bg-[var(--brand-accent)] text-[var(--ink-on-accent)] border border-[var(--border-strong)] tactile-shadow-sm tactile-press hover:brightness-95',
   surface:
-    'bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border tactile-shadow-sm tactile-press',
-  dark: 'bg-[#111111] text-[#faf7f0] border-2 border-[#111111] tactile-shadow-sm tactile-press',
+    'bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border tactile-shadow-sm tactile-press hover:bg-[var(--bg-subtle)]',
+  dark: 'bg-[#1d2b26] hover:bg-[#253831] text-[#f5f7f5] border border-transparent tactile-shadow-sm tactile-press',
   ghost:
-    'bg-transparent text-[var(--text-primary)] border-2 border-transparent hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]',
+    'bg-transparent text-[var(--text-primary)] border border-transparent hover:border-[var(--border-default)] hover:bg-[var(--bg-subtle)]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'min-h-[44px] px-3.5 py-2 text-sm rounded-[10px]',
-  md: 'min-h-[48px] px-5 py-2.5 text-[15px] rounded-[12px]',
-  lg: 'min-h-[52px] px-6 py-3 text-base rounded-[12px]',
+  md: 'min-h-[46px] px-5 py-2.5 text-[15px] rounded-[12px]',
+  lg: 'min-h-[50px] px-6 py-3 text-base rounded-[12px]',
 };
 
 export function TactileButton({

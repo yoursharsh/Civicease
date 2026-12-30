@@ -28,9 +28,13 @@ export async function updateService(req: Request, res: Response): Promise<void> 
 }
 
 export async function listReports(_req: Request, res: Response): Promise<void> {
-  const query = (res.locals.query ?? {}) as { status?: ReportStatus };
-  const reports = await reportService.listOutdatedReports(query.status);
-  res.json({ reports });
+  const query = (res.locals.query ?? {}) as {
+    status?: ReportStatus;
+    limit?: number;
+    cursor?: string;
+  };
+  const result = await reportService.listOutdatedReports(query);
+  res.json(result);
 }
 
 export async function updateReportStatus(req: Request, res: Response): Promise<void> {

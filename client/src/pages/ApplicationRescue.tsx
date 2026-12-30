@@ -20,18 +20,21 @@ import {
 } from 'lucide-react';
 import { CATALOG_BY_SLUG, CATALOG_INDEX } from '../data/catalog';
 import { createPdfWorkerHandle, type PdfWorkerHandle } from '../lib/docPrep/workerClient';
-import { hasNonPdfLatinChars, parseIsoDateStrict } from '../lib/pdfTextSafety';
+import { hasNonPdfLatinChars } from '../lib/pdfTextSafety';
 import {
   TELANGANA_RTI_FEES,
   buildGrievanceEmailDraft,
   buildRtiFilename,
   diagnoseSlaBreach,
+  getLocalIsoDate,
   getRescueProfile,
   resolveRtiFeeInr,
+  validateSubmissionDate,
   type RescueIssueStatus,
   type TelanganaRtiTier,
 } from '../lib/rescue/rescueData';
 import type { RtiPdfPayload } from '../lib/rescue/rtiPdfGenerator';
+import { ApplicationTimeline } from '../components/rescue/ApplicationTimeline';
 import { TactileButton } from '../components/ui/TactileButton';
 
 const DEFAULT_SERVICE_SLUG = 'telangana-income-certificate';
@@ -58,10 +61,7 @@ interface RtiFieldErrors {
 function getIsoDateDaysAgo(daysAgo: number): string {
   const d = new Date();
   d.setDate(d.getDate() - daysAgo);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return getLocalIsoDate(d);
 }
 
 function formatKb(bytes: number): string {
@@ -116,32 +116,26 @@ export function ApplicationRescue() {
   const officeInputRef = useRef<HTMLInputElement | null>(null);
   const contactInputRef = useRef<HTMLInputElement | null>(null);
 
-  const revokeActivePdf = useCallback(() => {
-    if (pdfUrlRef.current) {
-      URL.revokeObjectURL(pdfUrlRef.current);
-      pdfUrlRef.current = null;
-    }
-    setPdfOutput(null);
-  }, []);
-
-  useEffect(() => {
+  const [prevServiceParam, setPrevServiceParam] = useState<string | null>(serviceParam);
+  if (prevServiceParam !== serviceParam) {
+    setPrevServiceParam(serviceParam);
     if (!serviceParam) {
       const def = getRescueProfile(DEFAULT_SERVICE_SLUG);
       setSelectedSlug(DEFAULT_SERVICE_SLUG);
       setAuthorityVariantId(def?.authorityVariants?.[0]?.id ?? '');
       setTsRtiTier(def?.defaultTsRtiTier ?? 'MANDAL');
-      return;
-    }
-    const profile = getRescueProfile(serviceParam);
-    if (profile) {
-      setSelectedSlug(profile.slug);
-      setAuthorityVariantId(profile.authorityVariants?.[0]?.id ?? '');
-      setTsRtiTier(profile.defaultTsRtiTier);
     } else {
-      setSelectedSlug('');
-      setAuthorityVariantId('');
+      const profile = getRescueProfile(serviceParam);
+      if (profile) {
+        setSelectedSlug(profile.slug);
+        setAuthorityVariantId(profile.authorityVariants?.[0]?.id ?? '');
+        setTsRtiTier(profile.defaultTsRtiTier);
+      } else {
+        setSelectedSlug('');
+        setAuthorityVariantId('');
+      }
     }
-  }, [serviceParam]);
+  }
 
   // Memory hygiene: revoke active Blob URL and terminate worker cleanly on unmount
   useEffect(() => {
@@ -187,7 +181,7 @@ export function ApplicationRescue() {
   }, [diagnosis, tsRtiTier, isBplExempt]);
 
   const grievanceDraft = useMemo(() => {
-    if (!diagnosis || !selectedService) return null;
+    if (!diagnosis || !diagnosis.isDateValid || !selectedService) return null;
     return buildGrievanceEmailDraft({
       serviceTitleEn: selectedService.titleEn,
       applicationNumber,
@@ -207,13 +201,8 @@ export function ApplicationRescue() {
     diagnosis,
   ]);
 
-  // Clear and revoke any previously generated PDF, invalidate in-flight worker jobs, and unlock Generate immediately
-  useEffect(() => {
-    inputRevisionRef.current += 1;
-    activeGenerationIdRef.current += 1;
-    setGenerating(false);
-    revokeActivePdf();
-  }, [
+  // Clear previously generated PDF state synchronously on input change and revoke/invalidate refs in effect
+  const rtiFormSignature = JSON.stringify([
     selectedSlug,
     authorityVariantId,
     applicationNumber,
@@ -225,8 +214,23 @@ export function ApplicationRescue() {
     officeLocation,
     applicantContact,
     isBplExempt,
-    revokeActivePdf,
   ]);
+  const [prevRtiFormSignature, setPrevRtiFormSignature] = useState<string>(rtiFormSignature);
+  if (prevRtiFormSignature !== rtiFormSignature) {
+    setPrevRtiFormSignature(rtiFormSignature);
+    if (generating) setGenerating(false);
+    if (pdfOutput !== null) setPdfOutput(null);
+    if (emailCopied) setEmailCopied(false);
+  }
+
+  useEffect(() => {
+    inputRevisionRef.current += 1;
+    activeGenerationIdRef.current += 1;
+    if (pdfUrlRef.current) {
+      URL.revokeObjectURL(pdfUrlRef.current);
+      pdfUrlRef.current = null;
+    }
+  }, [rtiFormSignature]);
 
   const handleSelectService = (nextSlug: string) => {
     setSelectedSlug(nextSlug);
@@ -240,7 +244,7 @@ export function ApplicationRescue() {
   };
 
   const handleCopyEmail = useCallback(async () => {
-    if (!grievanceDraft) return;
+    if (!grievanceDraft || !grievanceDraft.mailtoHref) return;
     const fullText = `To: ${grievanceDraft.to}\nSubject: ${grievanceDraft.subject}\n\n${grievanceDraft.body}`;
     try {
       await navigator.clipboard.writeText(fullText);
@@ -255,9 +259,7 @@ export function ApplicationRescue() {
     if (!diagnosis || !selectedService) return;
 
     const nextErrors: RtiFieldErrors = {};
-    const parsedDate = parseIsoDateStrict(submittedDateIso);
-    const todayMidnight = new Date();
-    todayMidnight.setHours(23, 59, 59, 999);
+    const dateValidation = validateSubmissionDate(submittedDateIso);
 
     if (!applicationNumber.trim()) {
       nextErrors.applicationNumber = t('rescue.validation.appNumberRequired');
@@ -265,8 +267,13 @@ export function ApplicationRescue() {
       nextErrors.applicationNumber = t('rescue.validation.englishOnly');
     }
 
-    if (!parsedDate || parsedDate.getTime() > todayMidnight.getTime()) {
-      nextErrors.submittedDateIso = t('rescue.validation.dateInvalid');
+    if (!dateValidation.valid) {
+      nextErrors.submittedDateIso =
+        dateValidation.status === 'empty'
+          ? t('rescue.validation.dateEmpty')
+          : dateValidation.status === 'future'
+            ? t('rescue.validation.dateFuture')
+            : t('rescue.validation.dateInvalid');
     }
 
     if (!applicantName.trim()) {
@@ -339,7 +346,7 @@ export function ApplicationRescue() {
         applicationNumber,
         submittedDateIso,
         status,
-        elapsedDays: diagnosis.elapsedDays,
+        elapsedDays: diagnosis.elapsedDays ?? 0,
         slaDays: diagnosis.slaDays,
         applicantName,
         applicantAddress,
@@ -401,51 +408,78 @@ export function ApplicationRescue() {
     t,
   ]);
 
+  const invalidDateMessage =
+    diagnosis && !diagnosis.isDateValid
+      ? diagnosis.dateStatus === 'empty'
+        ? t('rescue.verdictBodies.INVALID_DATE_EMPTY')
+        : diagnosis.dateStatus === 'future'
+          ? t('rescue.verdictBodies.INVALID_DATE_FUTURE')
+          : t('rescue.verdictBodies.INVALID_DATE_INVALID')
+      : null;
+
   const verdictStyles = diagnosis
     ? {
         WITHIN_SLA: {
-          bg: 'bg-[var(--brand-accent)]/20',
-          badge: 'bg-[var(--brand-accent)] text-[#111111]',
-          icon: <CheckCircle2 className="w-5 h-5 shrink-0" />,
+          bg: 'bg-[var(--success-bg)]',
+          badge: 'bg-[var(--bg-surface)] text-[var(--success-text)] border-[var(--border-strong)]',
+          icon: <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--success-text)]" />,
           title: t('rescue.verdicts.WITHIN_SLA'),
           body: t('rescue.verdictBodies.WITHIN_SLA', {
-            elapsed: diagnosis.elapsedDays,
+            elapsed: diagnosis.elapsedDays ?? 0,
             sla: diagnosis.slaDays,
           }),
         },
         OVERDUE: {
-          bg: 'bg-[var(--status-danger)]/12',
-          badge: 'bg-[var(--status-danger)] text-white',
+          bg: 'bg-[var(--status-danger-bg)]',
+          badge: 'bg-[var(--status-danger)] text-white border-transparent',
           icon: <AlertTriangle className="w-5 h-5 shrink-0 text-[var(--status-danger)]" />,
           title: t('rescue.verdicts.OVERDUE', { days: diagnosis.overdueDays }),
           body: t('rescue.verdictBodies.OVERDUE', {
-            elapsed: diagnosis.elapsedDays,
+            elapsed: diagnosis.elapsedDays ?? 0,
             sla: diagnosis.slaDays,
             overdue: diagnosis.overdueDays,
           }),
         },
         REJECTED: {
-          bg: 'bg-[var(--status-danger)]/12',
-          badge: 'bg-[var(--status-danger)] text-white',
+          bg: 'bg-[var(--status-danger-bg)]',
+          badge: 'bg-[var(--status-danger)] text-white border-transparent',
           icon: <ShieldAlert className="w-5 h-5 shrink-0 text-[var(--status-danger)]" />,
           title: t('rescue.verdicts.REJECTED'),
           body: t('rescue.verdictBodies.REJECTED'),
         },
         NOT_DELIVERED: {
-          bg: 'bg-[var(--brand-primary)]/20',
-          badge: 'bg-[var(--brand-primary)] text-[#111111]',
-          icon: <Clock className="w-5 h-5 shrink-0" />,
+          bg: 'bg-[var(--status-warn-bg)]',
+          badge: 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border-[var(--border-emphasis)]/40',
+          icon: <Clock className="w-5 h-5 shrink-0 text-[var(--status-warn-text)]" />,
           title: t('rescue.verdicts.NOT_DELIVERED'),
           body: t('rescue.verdictBodies.NOT_DELIVERED', {
-            elapsed: diagnosis.elapsedDays,
+            elapsed: diagnosis.elapsedDays ?? 0,
             sla: diagnosis.slaDays,
           }),
+        },
+        INVALID_DATE: {
+          bg: 'bg-[var(--status-warn-bg)]',
+          badge: 'bg-[var(--bg-surface)] text-[var(--status-warn-text)] border-[var(--border-strong)]',
+          icon: <AlertTriangle className="w-5 h-5 shrink-0 text-[var(--status-warn-text)]" />,
+          title: t('rescue.verdicts.INVALID_DATE'),
+          body: invalidDateMessage ?? t('rescue.verdictBodies.INVALID_DATE_INVALID'),
         },
       }[diagnosis.verdict]
     : null;
 
+  const liveDateError =
+    fieldErrors.submittedDateIso ??
+    (diagnosis && !diagnosis.isDateValid
+      ? diagnosis.dateStatus === 'empty'
+        ? t('rescue.validation.dateEmpty')
+        : diagnosis.dateStatus === 'future'
+          ? t('rescue.validation.dateFuture')
+          : t('rescue.validation.dateInvalid')
+      : undefined);
+
   const todayMaxIso = getIsoDateDaysAgo(0);
   const hasAppNumber = applicationNumber.trim().length > 0;
+  const hasValidDate = Boolean(diagnosis?.isDateValid);
 
   return (
     <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
@@ -465,13 +499,13 @@ export function ApplicationRescue() {
       </div>
 
       {/* Hero Header */}
-      <header className="rounded-[22px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-6 sm:p-8 space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-secondary)] text-white border border-[#111111]">
+      <header className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-6 sm:p-8 space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-secondary)] text-white">
             <LifeBuoy className="w-3.5 h-3.5" />
             {t('rescue.eyebrow')}
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[#111111] border border-[#111111]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border border-[var(--border-default)]">
             <Scale className="w-3.5 h-3.5" />
             {t('rescue.feeHighlight')}
           </span>
@@ -598,29 +632,29 @@ export function ApplicationRescue() {
                   type="date"
                   required
                   max={todayMaxIso}
-                  aria-invalid={Boolean(fieldErrors.submittedDateIso)}
-                  aria-describedby={fieldErrors.submittedDateIso ? 'rescue-date-error' : undefined}
+                  aria-invalid={Boolean(liveDateError)}
+                  aria-describedby={liveDateError ? 'rescue-date-error' : undefined}
                   value={submittedDateIso}
                   onChange={(e) => {
                     const next = e.target.value;
                     setSubmittedDateIso(next);
-                    if (fieldErrors.submittedDateIso && parseIsoDateStrict(next)) {
+                    if (fieldErrors.submittedDateIso && validateSubmissionDate(next).valid) {
                       setFieldErrors((prev) => ({ ...prev, submittedDateIso: undefined }));
                     }
                   }}
                   className={`w-full min-h-[46px] px-3.5 rounded-[12px] bg-[var(--bg-page)] text-[var(--text-primary)] text-sm font-medium focus:outline-none ${
-                    fieldErrors.submittedDateIso
+                    liveDateError
                       ? 'border-2 border-[var(--status-danger)]'
                       : 'tactile-border'
                   }`}
                 />
-                {fieldErrors.submittedDateIso && (
+                {liveDateError && (
                   <p
                     id="rescue-date-error"
                     role="alert"
                     className="text-xs font-semibold text-[var(--status-danger)]"
                   >
-                    {fieldErrors.submittedDateIso}
+                    {liveDateError}
                   </p>
                 )}
               </div>
@@ -640,9 +674,9 @@ export function ApplicationRescue() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setStatus(option)}
-                      className={`min-h-[48px] px-3 py-2.5 rounded-[12px] text-left text-xs sm:text-sm font-bold tactile-border transition-all cursor-pointer ${
+                      className={`min-h-[48px] px-3 py-2.5 rounded-[12px] text-left text-xs sm:text-sm font-semibold tactile-border transition-all cursor-pointer ${
                         active
-                          ? 'bg-[var(--brand-primary)] text-[#111111] tactile-shadow-sm'
+                          ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] tactile-shadow-sm'
                           : 'bg-[var(--bg-page)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -676,14 +710,14 @@ export function ApplicationRescue() {
                           setAuthorityVariantId(variant.id);
                           setTsRtiTier(variant.defaultTsRtiTier);
                         }}
-                        className={`min-h-[52px] px-3.5 py-2.5 rounded-[12px] text-left text-xs sm:text-sm font-bold tactile-border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`min-h-[52px] px-3.5 py-2.5 rounded-[12px] text-left text-xs sm:text-sm font-semibold tactile-border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           active
-                            ? 'bg-[var(--brand-primary)] text-[#111111] tactile-shadow-sm'
+                            ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] tactile-shadow-sm'
                             : 'bg-[var(--bg-page)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
                         }`}
                       >
                         <span>{isTe ? variant.labelTe : variant.labelEn}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[#111111] text-[10px] font-bold shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] text-[10px] font-semibold shrink-0">
                           {variant.authorityLevel === 'CENTRAL' ? '₹10 Online' : 'TS Offline'}
                         </span>
                       </button>
@@ -698,13 +732,16 @@ export function ApplicationRescue() {
               <div
                 role="status"
                 aria-live="polite"
+                data-testid={
+                  diagnosis.isDateValid ? 'rescue-diagnosis-summary' : 'rescue-invalid-date-summary'
+                }
                 className={`rounded-[16px] p-4 sm:p-5 tactile-border space-y-3 ${verdictStyles.bg}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {verdictStyles.icon}
                     <span
-                      className={`px-2.5 py-1 rounded-[8px] text-xs font-bold border border-[#111111] ${verdictStyles.badge}`}
+                      className={`px-2.5 py-1 rounded-[8px] text-xs font-bold border ${verdictStyles.badge}`}
                     >
                       {verdictStyles.title}
                     </span>
@@ -734,7 +771,9 @@ export function ApplicationRescue() {
                       {t('rescue.elapsedLabel')}
                     </div>
                     <div className="font-bold text-sm text-[var(--text-primary)]">
-                      {t('rescue.daysCount', { count: diagnosis.elapsedDays })}
+                      {diagnosis.isDateValid && diagnosis.elapsedDays !== null
+                        ? t('rescue.daysCount', { count: diagnosis.elapsedDays })
+                        : t('rescue.elapsedNotCalculated')}
                     </div>
                   </div>
                   <div className="col-span-2 sm:col-span-1 rounded-[10px] bg-[var(--bg-surface)] tactile-border px-3 py-2">
@@ -743,7 +782,7 @@ export function ApplicationRescue() {
                     </div>
                     <a
                       href={`tel:${diagnosis.profile.helpline.replace(/[^0-9+]/g, '')}`}
-                      className="font-bold text-sm text-[var(--brand-secondary)] hover:underline inline-flex items-center gap-1"
+                      className="font-bold text-sm text-[var(--accent-text)] hover:underline inline-flex items-center gap-1"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       {diagnosis.profile.helpline}
@@ -761,6 +800,15 @@ export function ApplicationRescue() {
             )}
           </section>
 
+          {/* FUN-05: Personal Application Timeline (Derived strictly from existing diagnosis, zero persistence) */}
+          {diagnosis && (
+            <ApplicationTimeline
+              diagnosis={diagnosis}
+              submittedDateIso={submittedDateIso}
+              lang={isTe ? 'te' : 'en'}
+            />
+          )}
+
           {/* STEP 2: 3-Step Official Escalation Ladder */}
           {diagnosis && (
             <section className="rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-5 sm:p-6 space-y-4">
@@ -775,20 +823,20 @@ export function ApplicationRescue() {
                 {diagnosis.profile.steps.map((step) => {
                   const badgeBg =
                     step.level === 1
-                      ? 'bg-[var(--brand-accent)] text-[#111111]'
+                      ? 'bg-[var(--brand-accent)] text-[var(--ink-on-accent)] border-[var(--border-strong)]'
                       : step.level === 2
-                        ? 'bg-[var(--brand-primary)] text-[#111111]'
-                        : 'bg-[var(--brand-secondary)] text-white';
+                        ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border-[var(--border-emphasis)]/40'
+                        : 'bg-[var(--brand-secondary)] text-white border-transparent';
 
                   return (
                     <li
                       key={step.level}
-                      className="rounded-[16px] bg-[var(--bg-page)] tactile-border p-4 space-y-2.5"
+                      className="rounded-[14px] bg-[var(--bg-page)] tactile-border p-4 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           <span
-                            className={`px-2.5 py-1 rounded-[8px] text-xs font-bold border border-[#111111] ${badgeBg}`}
+                            className={`px-2.5 py-1 rounded-[8px] text-xs font-bold border ${badgeBg}`}
                           >
                             {t('rescue.levelBadge', { level: step.level })}
                           </span>
@@ -799,7 +847,7 @@ export function ApplicationRescue() {
                         {step.helpline && (
                           <a
                             href={`tel:${step.helpline.replace(/[^0-9+]/g, '')}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] tactile-border text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] tactile-border text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)] transition-colors"
                           >
                             <Phone className="w-3 h-3" />
                             {step.helpline}
@@ -830,7 +878,7 @@ export function ApplicationRescue() {
           )}
 
           {/* STEP 3: 1-Click Grievance Email Drafter */}
-          {grievanceDraft && (
+          {diagnosis && selectedService && (
             <section className="rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-5 sm:p-6 space-y-4">
               <div className="space-y-1">
                 <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
@@ -839,40 +887,62 @@ export function ApplicationRescue() {
                 <p className="text-sm text-[var(--text-secondary)]">{t('rescue.step3Hint')}</p>
               </div>
 
-              <div className="rounded-[14px] bg-[var(--bg-page)] tactile-border p-4 space-y-2.5 text-xs sm:text-sm">
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="font-bold text-[var(--text-secondary)]">
-                    {t('rescue.emailTo')}:
-                  </span>
-                  <span className="font-mono font-bold text-[var(--text-primary)] break-all">
-                    {grievanceDraft.to}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="font-bold text-[var(--text-secondary)]">
-                    {t('rescue.emailSubject')}:
-                  </span>
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    {grievanceDraft.subject}
-                  </span>
-                </div>
-                <pre className="mt-2 p-3.5 rounded-[10px] bg-[var(--bg-surface)] tactile-border text-xs text-[var(--text-primary)] whitespace-pre-wrap font-sans leading-relaxed max-h-60 overflow-y-auto">
-                  {grievanceDraft.body}
-                </pre>
-              </div>
+              {hasValidDate && grievanceDraft ? (
+                <>
+                  <div
+                    data-testid="grievance-draft-preview"
+                    className="rounded-[14px] bg-[var(--bg-page)] tactile-border p-4 space-y-2.5 text-xs sm:text-sm"
+                  >
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="font-bold text-[var(--text-secondary)]">
+                        {t('rescue.emailTo')}:
+                      </span>
+                      <span className="font-mono font-bold text-[var(--text-primary)] break-all">
+                        {grievanceDraft.to}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="font-bold text-[var(--text-secondary)]">
+                        {t('rescue.emailSubject')}:
+                      </span>
+                      <span
+                        data-testid="grievance-email-subject"
+                        className="font-semibold text-[var(--text-primary)]"
+                      >
+                        {grievanceDraft.subject}
+                      </span>
+                    </div>
+                    <pre
+                      data-testid="grievance-email-body"
+                      className="mt-2 p-3.5 rounded-[10px] bg-[var(--bg-surface)] tactile-border text-xs text-[var(--text-primary)] whitespace-pre-wrap font-sans leading-relaxed max-h-60 overflow-y-auto"
+                    >
+                      {grievanceDraft.body}
+                    </pre>
+                  </div>
 
-              {!hasAppNumber && (
+                  {!hasAppNumber && (
+                    <div
+                      role="status"
+                      className="flex items-start gap-2.5 rounded-[12px] px-3.5 py-2.5 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border-2 border-[var(--brand-primary)] text-xs font-semibold"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{t('rescue.missingAppNumberNotice')}</span>
+                    </div>
+                  )}
+                </>
+              ) : (
                 <div
                   role="status"
-                  className="flex items-start gap-2.5 rounded-[12px] px-3.5 py-2.5 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border-2 border-[var(--brand-primary)] text-xs font-semibold"
+                  data-testid="grievance-invalid-date-notice"
+                  className="flex items-start gap-2.5 rounded-[12px] px-4 py-3 bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border border-[var(--border-strong)] text-xs sm:text-sm font-medium"
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{t('rescue.missingAppNumberNotice')}</span>
+                  <span>{t('rescue.invalidDateEmailNotice')}</span>
                 </div>
               )}
 
               <div className="flex flex-wrap gap-2.5">
-                {hasAppNumber ? (
+                {hasValidDate && hasAppNumber && grievanceDraft ? (
                   <a
                     href={grievanceDraft.mailtoHref}
                     className="min-h-[46px] px-4 rounded-[12px] bg-[var(--brand-secondary)] text-white font-bold text-sm tactile-border tactile-shadow-sm tactile-press inline-flex items-center justify-center gap-2"
@@ -885,7 +955,11 @@ export function ApplicationRescue() {
                     type="button"
                     disabled
                     aria-disabled="true"
-                    title={t('rescue.missingAppNumberNotice')}
+                    title={
+                      !hasValidDate
+                        ? t('rescue.invalidDateEmailNotice')
+                        : t('rescue.missingAppNumberNotice')
+                    }
                     className="min-h-[46px] px-4 rounded-[12px] bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-bold text-sm tactile-border opacity-75 cursor-not-allowed inline-flex items-center justify-center gap-2"
                   >
                     <Mail className="w-4 h-4" />
@@ -896,6 +970,7 @@ export function ApplicationRescue() {
                 <TactileButton
                   variant="surface"
                   size="sm"
+                  disabled={!hasValidDate || !grievanceDraft}
                   onClick={() => void handleCopyEmail()}
                   className="min-h-[46px]"
                 >
@@ -912,7 +987,7 @@ export function ApplicationRescue() {
           <aside className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start space-y-5">
             <section className="rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-5 sm:p-6 space-y-4">
               <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--brand-accent)] text-[#111111] border border-[#111111] text-[11px] font-bold">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--border-default)] text-[11px] font-semibold">
                   <Sparkles className="w-3.5 h-3.5" />
                   {t('rescue.rtiSaveBadge')}
                 </div>
@@ -940,9 +1015,9 @@ export function ApplicationRescue() {
                             type="button"
                             aria-pressed={selected}
                             onClick={() => setTsRtiTier(tier)}
-                            className={`min-h-[48px] px-2 py-1.5 rounded-[10px] text-center text-[11px] font-bold tactile-border transition-colors cursor-pointer ${
+                            className={`min-h-[48px] px-2 py-1.5 rounded-[10px] text-center text-[11px] font-semibold tactile-border transition-colors cursor-pointer ${
                               selected
-                                ? 'bg-[var(--brand-primary)] text-[#111111] tactile-shadow-sm'
+                                ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] tactile-shadow-sm'
                                 : 'bg-[var(--bg-page)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
                             }`}
                           >
@@ -1157,13 +1232,15 @@ export function ApplicationRescue() {
                   </div>
                   <span
                     aria-hidden="true"
-                    className={`w-11 h-6 rounded-full border-2 border-[#111111] relative shrink-0 transition-colors ${
-                      isBplExempt ? 'bg-[var(--brand-accent)]' : 'bg-[var(--bg-subtle)]'
+                    className={`w-11 h-6 rounded-full border border-[var(--border-emphasis)] relative shrink-0 transition-colors ${
+                      isBplExempt ? 'bg-[var(--brand-secondary)]' : 'bg-[var(--bg-subtle)]'
                     }`}
                   >
                     <span
-                      className={`absolute top-0.5 w-4 h-4 rounded-full bg-[#111111] transition-transform ${
-                        isBplExempt ? 'translate-x-5' : 'translate-x-0.5'
+                      className={`absolute top-0.5 w-4 h-4 rounded-full transition-transform ${
+                        isBplExempt
+                          ? 'translate-x-5 bg-white'
+                          : 'translate-x-0.5 bg-[var(--text-secondary)]'
                       }`}
                     />
                   </span>
@@ -1197,13 +1274,13 @@ export function ApplicationRescue() {
 
               {/* Generated PDF Download Card */}
               {pdfOutput && (
-                <div className="rounded-[16px] bg-[var(--bg-page)] tactile-border tactile-shadow-sm p-4 space-y-3">
+                <div className="rounded-[14px] bg-[var(--bg-page)] tactile-border tactile-shadow-sm p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--brand-accent)] text-[#111111] border border-[#111111] text-xs font-bold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--border-default)] text-xs font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {t('rescue.pdfReadyBadge')}
                     </span>
-                    <span className="text-xs font-bold text-[var(--text-secondary)] tabular-nums">
+                    <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
                       {formatKb(pdfOutput.sizeBytes)} ·{' '}
                       {pdfOutput.isBplExempt
                         ? '₹0 BPL'
@@ -1224,7 +1301,7 @@ export function ApplicationRescue() {
                   <a
                     href={pdfOutput.blobUrl}
                     download={pdfOutput.fileName}
-                    className="w-full min-h-[48px] px-4 rounded-[12px] bg-[var(--brand-accent)] text-[#111111] font-bold text-sm tactile-border tactile-shadow-sm tactile-press inline-flex items-center justify-center gap-2"
+                    className="w-full min-h-[48px] px-4 rounded-[12px] bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)] text-white font-semibold text-sm border border-transparent tactile-shadow-sm tactile-press inline-flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
                     {t('rescue.downloadPdfCta')}

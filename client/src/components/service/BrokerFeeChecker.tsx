@@ -56,11 +56,11 @@ export function BrokerFeeChecker({
   return (
     <section
       aria-labelledby="broker-audit-heading"
-      className="no-print rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-5 space-y-4"
+      className="no-print rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-5 space-y-4"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--brand-secondary)]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
             <Scale className="w-3.5 h-3.5" />
             {t('brokerAudit.eyebrow')}
           </span>
@@ -109,10 +109,10 @@ export function BrokerFeeChecker({
               key={amt}
               type="button"
               onClick={() => setQuoteInput(String(amt))}
-              className={`min-h-[36px] px-3 rounded-[9px] text-xs font-bold tabular-nums cursor-pointer tactile-press ${
+              className={`min-h-[38px] px-3 rounded-[9px] text-xs font-semibold tabular-nums cursor-pointer tactile-press ${
                 parsedQuote === amt
-                  ? 'bg-[var(--brand-primary)] text-[#111111] border-[1.5px] border-[#111111]'
-                  : 'bg-[var(--bg-subtle)] text-[var(--text-primary)] border-[1.5px] border-[var(--border-strong)] hover:bg-[var(--bg-page)]'
+                  ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)]'
+                  : 'bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-page)]'
               }`}
             >
               ₹{amt.toLocaleString('en-IN')}
@@ -126,12 +126,12 @@ export function BrokerFeeChecker({
         <div
           role="status"
           aria-live="polite"
-          className={`p-4 rounded-[14px] border-2 space-y-3 ${
+          className={`p-4 rounded-[14px] border space-y-3 ${
             audit.kind === 'FAIR'
-              ? 'bg-[var(--brand-accent)] text-[#111111] border-[#111111]'
+              ? 'bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--border-strong)]'
               : audit.kind === 'MINOR_MARGIN'
-                ? 'bg-[var(--brand-primary)] text-[#111111] border-[#111111]'
-                : 'bg-[var(--status-danger-bg)] text-[var(--text-primary)] border-[var(--status-danger)]'
+                ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border-[var(--border-strong)]'
+                : 'bg-[var(--status-danger-bg)] text-[var(--text-primary)] border-[var(--status-danger)]/50'
           }`}
         >
           {/* Verdict Header */}
@@ -176,10 +176,10 @@ export function BrokerFeeChecker({
                   {audit.extraPercent !== null ? ` (${audit.extraPercent}%)` : ''}
                 </span>
               </div>
-              <div className="h-3.5 rounded-full overflow-hidden border-[1.5px] border-[#111111] bg-white flex">
+              <div className="h-3 rounded-full overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface)] flex">
                 {audit.officialBarPct > 0 && (
                   <div
-                    className="h-full bg-[var(--brand-accent)]"
+                    className="h-full bg-[var(--brand-secondary)]"
                     style={{ width: `${audit.officialBarPct}%` }}
                   />
                 )}

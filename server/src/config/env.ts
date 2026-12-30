@@ -47,4 +47,21 @@ if (isProd) {
       'FATAL: CLIENT_ORIGIN in production must specify explicit frontend origin(s) and never "*".',
     );
   }
+  for (const origin of origins) {
+    try {
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.protocol !== 'http:' && parsedOrigin.protocol !== 'https:') {
+        throw new Error('invalid protocol');
+      }
+    } catch {
+      throw new Error(
+        'FATAL: CLIENT_ORIGIN in production must contain valid http:// or https:// origin URL(s).',
+      );
+    }
+  }
+  if (!/^postgres(ql)?:\/\//i.test(env.DATABASE_URL.trim())) {
+    throw new Error(
+      'FATAL: DATABASE_URL in production must be a valid postgresql:// or postgres:// connection URI.',
+    );
+  }
 }

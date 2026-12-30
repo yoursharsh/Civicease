@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, hasConfiguredApi } from '../lib/api';
+import { ApiError, api, hasConfiguredApi } from '../lib/api';
 import { CATALOG_BY_SLUG, loadServiceBySlug } from '../data/catalog';
 import type { ServiceBlueprint } from '../types/service';
 
@@ -13,6 +13,7 @@ export function useServiceDetail(slug: string | undefined) {
   const query = useQuery<{ service: ServiceBlueprint | null }>({
     queryKey: ['service', slug],
     enabled: Boolean(slug),
+    networkMode: 'always',
     staleTime: 1000 * 60 * 5,
     retry: 0,
     queryFn: async () => {
@@ -24,7 +25,10 @@ export function useServiceDetail(slug: string | undefined) {
       try {
         const remote = await api.getService(slug);
         return { service: remote };
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404 && !isKnownCatalogSlug) {
+          return { service: null };
+        }
         const local = await loadServiceBySlug(slug);
         return { service: local };
       }

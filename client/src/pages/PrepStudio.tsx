@@ -16,6 +16,8 @@ import {
   ArrowUp,
   CheckCircle2,
   Download,
+  ExternalLink,
+  Eye,
   FileImage,
   FileText,
   Info,
@@ -50,6 +52,7 @@ import { compressAndWatermarkImage } from '../lib/docPrep/imageProcessor';
 import { hasNonPdfLatinChars } from '../lib/pdfTextSafety';
 import type { PdfBundleInputItem } from '../lib/docPrep/pdfAssembler';
 import { createPdfWorkerHandle, type PdfWorkerHandle } from '../lib/docPrep/workerClient';
+import { Modal } from '../components/ui/Modal';
 import { TactileButton } from '../components/ui/TactileButton';
 
 interface QueuedDocFile {
@@ -73,6 +76,14 @@ interface ProcessedOutput {
 function sliderFillBackground(percent: number): string {
   const clamped = Math.max(0, Math.min(100, percent));
   return `linear-gradient(to right, var(--brand-secondary) 0%, var(--brand-secondary) ${clamped}%, var(--bg-subtle) ${clamped}%, var(--bg-subtle) 100%)`;
+}
+
+function supportsInlinePdfPreview(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  if (typeof navigator.pdfViewerEnabled === 'boolean') {
+    return navigator.pdfViewerEnabled;
+  }
+  return true;
 }
 
 export function PrepStudio() {
@@ -109,29 +120,54 @@ export function PrepStudio() {
   const [processing, setProcessing] = useState<boolean>(false);
   const [processError, setProcessError] = useState<string | null>(null);
   const [result, setResult] = useState<ProcessedOutput | null>(null);
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
+  const [pdfFrameFailed, setPdfFrameFailed] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workerRef = useRef<PdfWorkerHandle | null>(null);
   const previewUrlsRef = useRef<Set<string>>(new Set());
   const outputUrlRef = useRef<string | null>(null);
+  const activeGenerationRef = useRef<number>(0);
+  const inputRevisionRef = useRef<number>(0);
+  const prevServiceSlugRef = useRef<string | null>(serviceSlug);
+
+  const clearPreviousOutput = useCallback(() => {
+    inputRevisionRef.current += 1;
+    activeGenerationRef.current += 1;
+    setProcessing(false);
+    setPreviewOpen(false);
+    setPdfFrameFailed(false);
+    if (outputUrlRef.current) {
+      URL.revokeObjectURL(outputUrlRef.current);
+      outputUrlRef.current = null;
+    }
+    setResult(null);
+    setProcessError(null);
+  }, []);
 
   // Sync preset & default watermark when navigating with a different ?service= slug
   useEffect(() => {
+    if (prevServiceSlugRef.current === serviceSlug) return;
+    prevServiceSlugRef.current = serviceSlug;
     const nextPreset = getPresetForServiceSlug(serviceSlug);
     setPresetId(nextPreset);
     const svc = serviceSlug ? CATALOG_BY_SLUG.get(serviceSlug) ?? null : null;
     setWatermarkText(
       buildDefaultWatermarkText(svc?.titleEn ?? getPortalPreset(nextPreset).defaultPurposeEn),
     );
-  }, [serviceSlug]);
+    clearPreviousOutput();
+  }, [serviceSlug, clearPreviousOutput]);
 
-  // Revoke all ObjectURLs and terminate Web Worker cleanly on unmount (zero memory leaks)
+  // Revoke all ObjectURLs, invalidate in-flight jobs, and terminate Web Worker cleanly on unmount
   useEffect(() => {
+    const previewUrls = previewUrlsRef.current;
     return () => {
-      for (const url of previewUrlsRef.current) {
+      inputRevisionRef.current += 1;
+      activeGenerationRef.current += 1;
+      for (const url of previewUrls) {
         URL.revokeObjectURL(url);
       }
-      previewUrlsRef.current.clear();
+      previewUrls.clear();
       if (outputUrlRef.current) {
         URL.revokeObjectURL(outputUrlRef.current);
         outputUrlRef.current = null;
@@ -147,22 +183,6 @@ export function PrepStudio() {
 
   // Enabled whenever exactly 1 image (JPG, PNG, or WebP) is queued — Canvas converts to compressed JPG
   const canExportSingleJpg = canUseSingleJpgMode(queue);
-
-  // Reset output mode to PDF whenever JPG mode is no longer eligible
-  useEffect(() => {
-    if (outputMode === 'jpg' && !canExportSingleJpg) {
-      setOutputMode('pdf');
-    }
-  }, [outputMode, canExportSingleJpg]);
-
-  const clearPreviousOutput = useCallback(() => {
-    if (outputUrlRef.current) {
-      URL.revokeObjectURL(outputUrlRef.current);
-      outputUrlRef.current = null;
-    }
-    setResult(null);
-    setProcessError(null);
-  }, []);
 
   const handleSelectPreset = (nextId: PortalPresetId) => {
     setPresetId(nextId);
@@ -265,6 +285,16 @@ export function PrepStudio() {
       return;
     }
 
+    const generation = ++activeGenerationRef.current;
+    const revision = inputRevisionRef.current;
+    const isCurrentGeneration = () =>
+      generation === activeGenerationRef.current && revision === inputRevisionRef.current;
+
+    const queueSnapshot = [...queue];
+    const presetIdSnapshot = presetId;
+    const activePresetSnapshot = activePreset;
+    const targetBytesSnapshot = targetBytes;
+
     setProcessing(true);
     setProcessError(null);
     setValidationErrors([]);
@@ -276,7 +306,7 @@ export function PrepStudio() {
     setResult(null);
 
     try {
-      const totalOriginalBytes = queue.reduce((sum, item) => sum + item.file.size, 0);
+      const totalOriginalBytes = queueSnapshot.reduce((sum, item) => sum + item.file.size, 0);
       const watermark: WatermarkOptions = {
         enabled: watermarkEnabled,
         text: watermarkText,
@@ -285,51 +315,62 @@ export function PrepStudio() {
       };
 
       if (effectiveMode === 'jpg') {
-        const compressed = await compressAndWatermarkImage(queue[0].file, {
-          targetBytes,
-          maxLongEdge: activePreset.maxLongEdge,
+        const compressed = await compressAndWatermarkImage(queueSnapshot[0].file, {
+          targetBytes: targetBytesSnapshot,
+          maxLongEdge: activePresetSnapshot.maxLongEdge,
           watermark,
         });
+        if (!isCurrentGeneration()) {
+          return;
+        }
         const blobUrl = URL.createObjectURL(compressed.blob);
         outputUrlRef.current = blobUrl;
 
         setResult({
           blobUrl,
-          fileName: buildOutputFilename(presetId, 'jpg'),
+          fileName: buildOutputFilename(presetIdSnapshot, 'jpg'),
           ext: 'jpg',
           originalBytes: totalOriginalBytes,
           finalBytes: compressed.blob.size,
-          targetBytes,
-          withinTarget: compressed.blob.size <= targetBytes,
+          targetBytes: targetBytesSnapshot,
+          withinTarget: compressed.blob.size <= targetBytesSnapshot,
           pageCountHint: 1,
         });
         return;
       }
 
       // PDF bundle mode: budget target bytes across images (reserving container + existing PDF bytes)
-      const imageCount = queue.filter((q) => q.kind === 'image').length;
-      const existingPdfBytes = queue
+      const imageCount = queueSnapshot.filter((q) => q.kind === 'image').length;
+      const existingPdfBytes = queueSnapshot
         .filter((q) => q.kind === 'pdf')
         .reduce((sum, q) => sum + q.file.size, 0);
-      const pdfOverheadBytes = 6 * 1024 + queue.length * 1024;
+      const pdfOverheadBytes = 6 * 1024 + queueSnapshot.length * 1024;
       const remainingForImages = Math.max(
         imageCount * 22 * 1024,
-        targetBytes - existingPdfBytes - pdfOverheadBytes,
+        targetBytesSnapshot - existingPdfBytes - pdfOverheadBytes,
       );
       const perImageTargetBytes =
-        imageCount > 0 ? Math.max(20 * 1024, Math.floor(remainingForImages / imageCount)) : targetBytes;
+        imageCount > 0
+          ? Math.max(20 * 1024, Math.floor(remainingForImages / imageCount))
+          : targetBytesSnapshot;
 
       const bundleItems: PdfBundleInputItem[] = [];
-      for (const item of queue) {
+      for (const item of queueSnapshot) {
         if (item.kind === 'image') {
           const compressed = await compressAndWatermarkImage(item.file, {
             targetBytes: perImageTargetBytes,
-            maxLongEdge: activePreset.maxLongEdge,
+            maxLongEdge: activePresetSnapshot.maxLongEdge,
             watermark,
           });
+          if (!isCurrentGeneration()) {
+            return;
+          }
           bundleItems.push({ kind: 'image', bytes: compressed.bytes });
         } else {
           const rawBytes = new Uint8Array(await item.file.arrayBuffer());
+          if (!isCurrentGeneration()) {
+            return;
+          }
           bundleItems.push({ kind: 'pdf', bytes: rawBytes });
         }
       }
@@ -338,6 +379,10 @@ export function PrepStudio() {
         workerRef.current = createPdfWorkerHandle();
       }
       const pdfBytes = await workerRef.current.assemble(bundleItems, watermark);
+      if (!isCurrentGeneration()) {
+        return;
+      }
+
       const pdfBuffer = pdfBytes.buffer.slice(
         pdfBytes.byteOffset,
         pdfBytes.byteOffset + pdfBytes.byteLength,
@@ -348,25 +393,34 @@ export function PrepStudio() {
 
       setResult({
         blobUrl,
-        fileName: buildOutputFilename(presetId, 'pdf'),
+        fileName: buildOutputFilename(presetIdSnapshot, 'pdf'),
         ext: 'pdf',
         originalBytes: totalOriginalBytes,
         finalBytes: pdfBlob.size,
-        targetBytes,
-        withinTarget: pdfBlob.size <= targetBytes,
-        pageCountHint: queue.length,
+        targetBytes: targetBytesSnapshot,
+        withinTarget: pdfBlob.size <= targetBytesSnapshot,
+        pageCountHint: queueSnapshot.length,
       });
     } catch (err) {
-      setProcessError(err instanceof Error ? err.message : t('prepStudio.errors.generic'));
+      if (isCurrentGeneration()) {
+        setProcessError(err instanceof Error ? err.message : t('prepStudio.errors.generic'));
+      }
     } finally {
-      setProcessing(false);
+      if (isCurrentGeneration()) {
+        setProcessing(false);
+      }
     }
   };
 
   const totalQueuedBytes = queue.reduce((sum, item) => sum + item.file.size, 0);
+  const sizeDeltaBytes = result ? result.finalBytes - result.originalBytes : 0;
   const savingsPct =
-    result && result.originalBytes > 0
-      ? Math.max(0, ((result.originalBytes - result.finalBytes) / result.originalBytes) * 100)
+    result && result.originalBytes > 0 && result.finalBytes < result.originalBytes
+      ? ((result.originalBytes - result.finalBytes) / result.originalBytes) * 100
+      : 0;
+  const increasePct =
+    result && result.originalBytes > 0 && result.finalBytes > result.originalBytes
+      ? ((result.finalBytes - result.originalBytes) / result.originalBytes) * 100
       : 0;
 
   const opacityValuePct = Math.round(watermarkOpacity * 100);
@@ -391,8 +445,8 @@ export function PrepStudio() {
       </div>
 
       {/* Header Card */}
-      <header className="rounded-[22px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-6 sm:p-8 space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[#111111] border-[1.5px] border-[#111111] text-xs font-bold">
+      <header className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-6 sm:p-8 space-y-3">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-accent)] text-[var(--ink-on-accent)] border border-[var(--border-default)] text-xs font-semibold">
           <Lock className="w-3.5 h-3.5" />
           <span>{t('prepStudio.eyebrow')}</span>
         </div>
@@ -459,7 +513,7 @@ export function PrepStudio() {
                 className="sr-only"
                 aria-label={t('prepStudio.pickFiles')}
               />
-              <span className="w-12 h-12 rounded-[14px] bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] inline-flex items-center justify-center mx-auto">
+              <span className="w-12 h-12 rounded-[12px] bg-[var(--brand-accent)] text-[var(--ink-on-accent)] border border-[var(--border-strong)] inline-flex items-center justify-center mx-auto">
                 <Upload className="w-6 h-6" />
               </span>
               <div className="space-y-1">
@@ -513,7 +567,7 @@ export function PrepStudio() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <FileText className="w-6 h-6 text-[var(--brand-secondary)]" />
+                        <FileText className="w-6 h-6 text-[var(--accent-text)]" />
                       )}
                     </div>
 
@@ -590,12 +644,12 @@ export function PrepStudio() {
                       onClick={() => handleSelectPreset(preset.id)}
                       className={`w-full min-h-[54px] px-4 py-3 rounded-[12px] text-left cursor-pointer tactile-press flex items-center justify-between gap-2 ${
                         selected
-                          ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)]'
+                          ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)] tactile-shadow-sm'
                           : 'bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
                       <span className="text-sm font-bold">{t(preset.labelKey)}</span>
-                      <span className="text-xs font-bold tabular-nums px-2 py-0.5 rounded-[6px] bg-white text-[#111111] border border-[#111111] shrink-0">
+                      <span className="text-xs font-semibold tabular-nums px-2 py-0.5 rounded-[6px] bg-white/90 text-[#1f2924] border border-[#1f2924]/15 shrink-0">
                         {isCustom ? `${customTargetKb} KB` : `≤ ${preset.targetKb} KB`}
                       </span>
                     </button>
@@ -655,9 +709,9 @@ export function PrepStudio() {
                   setWatermarkEnabled((prev) => !prev);
                   clearPreviousOutput();
                 }}
-                className={`min-h-[44px] px-4 rounded-full border-2 font-bold text-xs cursor-pointer tactile-press shrink-0 ${
+                className={`min-h-[44px] px-4 rounded-full border font-semibold text-xs cursor-pointer tactile-press shrink-0 ${
                   watermarkEnabled
-                    ? 'bg-[var(--brand-accent)] text-[#111111] border-[#111111]'
+                    ? 'bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--border-strong)]'
                     : 'bg-[var(--bg-subtle)] text-[var(--text-primary)] border-[var(--border-strong)]'
                 }`}
               >
@@ -737,9 +791,9 @@ export function PrepStudio() {
                             setWatermarkStyle(styleOpt);
                             clearPreviousOutput();
                           }}
-                          className={`min-h-[44px] px-3 rounded-[10px] text-xs font-bold cursor-pointer tactile-press ${
+                          className={`min-h-[44px] px-3 rounded-[10px] text-xs font-semibold cursor-pointer tactile-press ${
                             watermarkStyle === styleOpt
-                              ? 'bg-[var(--brand-secondary)] text-white border-2 border-[#111111]'
+                              ? 'bg-[var(--brand-secondary)] text-white border border-transparent'
                               : 'bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
                           }`}
                         >
@@ -805,7 +859,7 @@ export function PrepStudio() {
             className="rounded-[20px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-5 sm:p-6 space-y-5"
           >
             <h2 id="export-heading" className="text-lg sm:text-xl font-bold flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[var(--brand-secondary)]" />
+              <Layers className="w-5 h-5 text-[var(--accent-text)]" />
               {t('prepStudio.step4Bundle')}
             </h2>
 
@@ -814,14 +868,14 @@ export function PrepStudio() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  aria-pressed={outputMode === 'pdf'}
+                  aria-pressed={effectiveModePreview === 'pdf'}
                   onClick={() => {
                     setOutputMode('pdf');
                     clearPreviousOutput();
                   }}
-                  className={`min-h-[50px] px-3.5 py-2.5 rounded-[12px] text-xs font-bold cursor-pointer tactile-press flex items-center justify-center gap-2 ${
-                    outputMode === 'pdf'
-                      ? 'bg-[var(--brand-secondary)] text-white border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)]'
+                  className={`min-h-[50px] px-3.5 py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer tactile-press flex items-center justify-center gap-2 ${
+                    effectiveModePreview === 'pdf'
+                      ? 'bg-[var(--brand-secondary)] text-white border border-transparent tactile-shadow-sm'
                       : 'bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
@@ -832,17 +886,17 @@ export function PrepStudio() {
                 <button
                   type="button"
                   disabled={!canExportSingleJpg}
-                  aria-pressed={outputMode === 'jpg'}
+                  aria-pressed={effectiveModePreview === 'jpg'}
                   onClick={() => {
                     setOutputMode('jpg');
                     clearPreviousOutput();
                   }}
-                  className={`min-h-[50px] px-3.5 py-2.5 rounded-[12px] text-xs font-bold tactile-press flex items-center justify-center gap-2 ${
-                    outputMode === 'jpg'
-                      ? 'bg-[var(--brand-secondary)] text-white border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)] cursor-pointer'
+                  className={`min-h-[50px] px-3.5 py-2.5 rounded-[12px] text-xs font-semibold tactile-press flex items-center justify-center gap-2 ${
+                    effectiveModePreview === 'jpg'
+                      ? 'bg-[var(--brand-secondary)] text-white border border-transparent tactile-shadow-sm cursor-pointer'
                       : canExportSingleJpg
                         ? 'bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)] cursor-pointer'
-                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[1.5px] border-dashed border-[var(--border-strong)] cursor-not-allowed'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-dashed border-[var(--border-strong)] cursor-not-allowed'
                   }`}
                 >
                   <FileImage className="w-4 h-4 shrink-0" />
@@ -852,7 +906,7 @@ export function PrepStudio() {
 
               {!canExportSingleJpg && (
                 <p className="flex items-start gap-2 text-xs text-[var(--text-secondary)] leading-relaxed px-1">
-                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--brand-secondary)]" />
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent-text)]" />
                   <span>{t('prepStudio.jpgModeHint')}</span>
                 </p>
               )}
@@ -900,58 +954,210 @@ export function PrepStudio() {
               </p>
             )}
 
-            {/* Before vs. After Ready Output Card */}
+            {/* FUN-04: Coherent Document Output Readiness Summary */}
             {result && (
               <div
-                className={`p-5 rounded-[16px] border-2 border-[#111111] shadow-[4px_4px_0px_0px_var(--shadow-color)] space-y-4 ${
+                data-testid="prep-output-summary"
+                role="status"
+                aria-live="polite"
+                className={`p-5 rounded-[14px] border border-[var(--border-strong)] tactile-shadow-sm space-y-4 ${
                   result.withinTarget
-                    ? 'bg-[var(--brand-accent)] text-[#111111]'
+                    ? 'bg-[var(--success-bg)] text-[var(--success-text)]'
                     : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
                       {result.withinTarget ? (
-                        <CheckCircle2 className="w-4 h-4" />
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
                       ) : (
-                        <AlertTriangle className="w-4 h-4" />
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
                       )}
                       {result.withinTarget
-                        ? t('prepStudio.portalReady')
+                        ? t('prepStudio.outputReadyTitle')
                         : t('prepStudio.overTargetTitle')}
                     </span>
-                    <p className="text-lg font-display font-bold tabular-nums">
-                      {formatBytes(result.originalBytes)} → {formatBytes(result.finalBytes)}
+                    <p className="text-xs sm:text-sm font-medium leading-relaxed">
+                      {result.withinTarget
+                        ? t('prepStudio.withinLimitNote')
+                        : t('prepStudio.overTargetNote')}
                     </p>
                   </div>
 
-                  {savingsPct > 0 && (
-                    <span className="px-2.5 py-1 rounded-full bg-white text-[#111111] border border-[#111111] text-xs font-bold tabular-nums shrink-0">
+                  {savingsPct > 0 ? (
+                    <span className="px-2.5 py-1 rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] text-xs font-bold tabular-nums shrink-0">
                       -{savingsPct.toFixed(1)}%
                     </span>
-                  )}
+                  ) : sizeDeltaBytes > 0 ? (
+                    <span className="px-2.5 py-1 rounded-full bg-[var(--bg-surface)] text-[var(--status-warn-text)] border border-[var(--border-strong)] text-xs font-bold tabular-nums shrink-0">
+                      {increasePct > 0
+                        ? `+${increasePct.toFixed(1)}%`
+                        : t('prepStudio.largerThanOriginal')}
+                    </span>
+                  ) : null}
                 </div>
 
-                {!result.withinTarget && (
-                  <p className="text-xs leading-relaxed">{t('prepStudio.overTargetNote')}</p>
+                {/* Exact Byte-Derived Readiness Breakdown */}
+                <dl className="rounded-[12px] bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)] font-medium">
+                      {t('prepStudio.summaryFormat')}
+                    </dt>
+                    <dd className="font-bold">
+                      {result.ext === 'jpg'
+                        ? t('prepStudio.modeJpg')
+                        : t('prepStudio.modePdf')}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)] font-medium">
+                      {t('prepStudio.summaryOriginalSize')}
+                    </dt>
+                    <dd className="font-bold tabular-nums">{formatBytes(result.originalBytes)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)] font-medium">
+                      {t('prepStudio.summaryPreparedSize')}
+                    </dt>
+                    <dd className="font-bold tabular-nums">{formatBytes(result.finalBytes)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)] font-medium">
+                      {t('prepStudio.summarySelectedLimit')}
+                    </dt>
+                    <dd className="font-bold tabular-nums">{formatBytes(result.targetBytes)}</dd>
+                  </div>
+                  <div className="pt-1.5 border-t border-[var(--border-default)] flex items-baseline justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)] font-medium shrink-0">
+                      {t('prepStudio.summaryFileName')}
+                    </dt>
+                    <dd
+                      title={result.fileName}
+                      className="font-mono text-[11px] font-semibold text-right break-all min-w-0"
+                    >
+                      {result.fileName}
+                    </dd>
+                  </div>
+                </dl>
+
+                {sizeDeltaBytes > 0 && (
+                  <p className="text-xs font-medium leading-relaxed">
+                    {t('prepStudio.largerSizeNote')}
+                  </p>
                 )}
 
-                <a
-                  href={result.blobUrl}
-                  download={result.fileName}
-                  className="w-full min-h-[48px] px-5 rounded-[12px] bg-[#111111] text-[#faf7f0] border-2 border-[#111111] shadow-[3px_3px_0px_0px_#111111] tactile-press inline-flex items-center justify-center gap-2 font-bold text-sm"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>{t('prepStudio.downloadCta')}</span>
-                </a>
+                {!result.withinTarget && presetId !== 'custom' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPreset('custom')}
+                    className="w-full min-h-[42px] px-3.5 rounded-[10px] bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    {t('prepStudio.tryCustomTargetCta')}
+                  </button>
+                )}
 
-                <p className="text-[11px] font-mono opacity-80 truncate">{result.fileName}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPdfFrameFailed(false);
+                      setPreviewOpen(true);
+                    }}
+                    className="w-full min-h-[48px] px-4 rounded-[12px] bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] tactile-shadow-sm tactile-press inline-flex items-center justify-center gap-2 font-semibold text-sm cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4 shrink-0" />
+                    <span>{t('prepStudio.previewCta')}</span>
+                  </button>
+
+                  <a
+                    href={result.blobUrl}
+                    download={result.fileName}
+                    className="w-full min-h-[48px] px-4 rounded-[12px] bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)] text-white border border-transparent tactile-shadow-sm tactile-press inline-flex items-center justify-center gap-2 font-semibold text-sm"
+                  >
+                    <Download className="w-4 h-4 shrink-0" />
+                    <span>{t('prepStudio.downloadCta')}</span>
+                  </a>
+                </div>
               </div>
             )}
           </section>
         </aside>
       </div>
+
+      {/* Local-Only Preview Dialog (Reuses accessible Modal; closes automatically on input change) */}
+      <Modal
+        open={previewOpen && Boolean(result)}
+        onClose={() => setPreviewOpen(false)}
+        title={t('prepStudio.previewTitle')}
+        subtitle={result?.fileName}
+      >
+        {result && (
+          <div className="space-y-4">
+            {result.ext === 'jpg' ? (
+              <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-page)] p-2 flex items-center justify-center">
+                <img
+                  src={result.blobUrl}
+                  alt={t('prepStudio.previewImageAlt', { file: result.fileName })}
+                  className="max-w-full max-h-[60dvh] object-contain rounded-[8px]"
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {supportsInlinePdfPreview() && !pdfFrameFailed ? (
+                  <iframe
+                    src={result.blobUrl}
+                    title={t('prepStudio.previewPdfAlt', { file: result.fileName })}
+                    onError={() => setPdfFrameFailed(true)}
+                    className="w-full h-[42dvh] sm:h-[55dvh] rounded-[10px] border border-[var(--border-default)] bg-[var(--bg-page)]"
+                  />
+                ) : (
+                  <div
+                    data-testid="pdf-preview-fallback"
+                    className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-page)] p-6 text-center space-y-2.5"
+                  >
+                    <span className="w-11 h-11 rounded-[10px] bg-[var(--bg-subtle)] border border-[var(--border-default)] inline-flex items-center justify-center mx-auto text-[var(--accent-text)]">
+                      <FileText className="w-5 h-5" />
+                    </span>
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      {result.fileName}
+                    </p>
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto leading-relaxed">
+                      {t('prepStudio.pdfPreviewFallback')}
+                    </p>
+                  </div>
+                )}
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  {t('prepStudio.pdfPreviewHint')}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+              {result.ext === 'pdf' && (
+                <a
+                  href={result.blobUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-4 rounded-[10px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)] inline-flex items-center gap-1.5 text-sm font-semibold"
+                >
+                  <span>{t('prepStudio.openInNewTab')}</span>
+                  <ExternalLink className="w-4 h-4 shrink-0" />
+                </a>
+              )}
+
+              <a
+                href={result.blobUrl}
+                download={result.fileName}
+                className="min-h-[44px] px-4 rounded-[10px] bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)] text-white inline-flex items-center gap-2 text-sm font-semibold sm:ml-auto"
+              >
+                <Download className="w-4 h-4 shrink-0" />
+                <span>{t('prepStudio.downloadCta')}</span>
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

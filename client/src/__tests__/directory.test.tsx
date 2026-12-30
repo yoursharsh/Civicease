@@ -53,7 +53,9 @@ describe('Home Top-6 Landing & Dedicated /services 50-Guide Directory', () => {
     ).toBeInTheDocument();
 
     // Hero search submits directly to /services?q=...
-    const heroInput = screen.getByPlaceholderText(/Search 50 guides: Passport, PAN/i);
+    const heroInput = screen.getByRole('combobox', {
+      name: /Search all 50 government service guides/i,
+    });
     fireEvent.change(heroInput, { target: { value: 'Bhu Bharati' } });
     fireEvent.submit(heroInput.closest('form')!);
 

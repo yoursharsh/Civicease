@@ -1,9 +1,50 @@
 import { parseIsoDateStrict } from '../pdfTextSafety';
 
 export type RescueIssueStatus = 'pending' | 'rejected' | 'not_delivered';
-type SlaVerdict = 'WITHIN_SLA' | 'OVERDUE' | 'REJECTED' | 'NOT_DELIVERED';
+export type SubmissionDateStatus = 'valid' | 'empty' | 'invalid' | 'future';
+export type SlaVerdict =
+  | 'WITHIN_SLA'
+  | 'OVERDUE'
+  | 'REJECTED'
+  | 'NOT_DELIVERED'
+  | 'INVALID_DATE';
 export type AuthorityLevel = 'STATE_TS' | 'CENTRAL';
 export type TelanganaRtiTier = 'VILLAGE' | 'MANDAL' | 'DISTRICT_STATE';
+
+export interface SubmissionDateValidation {
+  valid: boolean;
+  status: SubmissionDateStatus;
+  parsedDate: Date | null;
+}
+
+export function getLocalIsoDate(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function validateSubmissionDate(
+  submittedDateIso: string,
+  today: Date = new Date(),
+): SubmissionDateValidation {
+  const trimmed = submittedDateIso.trim();
+  if (!trimmed) {
+    return { valid: false, status: 'empty', parsedDate: null };
+  }
+
+  const parsed = parseIsoDateStrict(trimmed);
+  if (!parsed) {
+    return { valid: false, status: 'invalid', parsedDate: null };
+  }
+
+  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (parsed.getTime() > todayMidnight.getTime()) {
+    return { valid: false, status: 'future', parsedDate: parsed };
+  }
+
+  return { valid: true, status: 'valid', parsedDate: parsed };
+}
 
 export const TELANGANA_RTI_FEES: Record<TelanganaRtiTier, number> = {
   VILLAGE: 0,
@@ -62,7 +103,9 @@ export interface ServiceRescueProfile {
 
 export interface SlaDiagnosis {
   profile: ServiceRescueProfile;
-  elapsedDays: number;
+  dateStatus: SubmissionDateStatus;
+  isDateValid: boolean;
+  elapsedDays: number | null;
   slaDays: number;
   overdueDays: number;
   verdict: SlaVerdict;
@@ -1343,12 +1386,27 @@ export function diagnoseSlaBreach(
   const baseProfile = getRescueProfile(serviceSlug);
   if (!baseProfile) return null;
   const profile = resolveProfileAuthority(baseProfile, authorityVariantId);
-  const start = parseIsoDateStrict(submittedDateIso);
-  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dateValidation = validateSubmissionDate(submittedDateIso, today);
 
-  const elapsedDays = start
-    ? Math.max(0, Math.floor((todayMidnight.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)))
-    : 0;
+  if (!dateValidation.valid || !dateValidation.parsedDate) {
+    return {
+      profile,
+      dateStatus: dateValidation.status,
+      isDateValid: false,
+      elapsedDays: null,
+      slaDays: profile.slaDays,
+      overdueDays: 0,
+      verdict: 'INVALID_DATE',
+    };
+  }
+
+  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const elapsedDays = Math.max(
+    0,
+    Math.round(
+      (todayMidnight.getTime() - dateValidation.parsedDate.getTime()) / (1000 * 60 * 60 * 24),
+    ),
+  );
   const overdueDays = Math.max(0, elapsedDays - profile.slaDays);
 
   let verdict: SlaVerdict;
@@ -1364,6 +1422,8 @@ export function diagnoseSlaBreach(
 
   return {
     profile,
+    dateStatus: 'valid',
+    isDateValid: true,
     elapsedDays,
     slaDays: profile.slaDays,
     overdueDays,
@@ -1387,25 +1447,65 @@ export function buildGrievanceEmailDraft(input: {
   status: RescueIssueStatus;
   diagnosis: SlaDiagnosis;
 }): GrievanceEmailDraft {
+  // Never construct a misleading actionable grievance from an invalid/empty/future submission date
+  if (
+    !input.diagnosis.isDateValid ||
+    input.diagnosis.verdict === 'INVALID_DATE' ||
+    input.diagnosis.elapsedDays === null
+  ) {
+    return {
+      to: input.diagnosis.profile.grievanceEmail,
+      subject: '',
+      body: '',
+      mailtoHref: '',
+    };
+  }
+
   const ref = input.applicationNumber.trim() || '[APPLICATION_NUMBER]';
   const name = input.applicantName.trim() || '[APPLICANT_NAME]';
   const office = input.officeLocation.trim() || 'Concerned Office / Mandal';
-  const submitted = input.submittedDateIso || '[SUBMISSION_DATE]';
+  const submitted = input.submittedDateIso.trim();
+  const elapsedDays = input.diagnosis.elapsedDays;
+  const slaDays = input.diagnosis.slaDays;
+  const overdueDays = input.diagnosis.overdueDays;
+  const elapsedWord = elapsedDays === 1 ? 'day' : 'days';
+  const overdueWord = overdueDays === 1 ? 'day' : 'days';
 
-  const statusPhrase =
-    input.status === 'rejected'
-      ? 'was rejected without a clear written reason'
-      : input.status === 'not_delivered'
-        ? 'shows approved/processed but the certificate/card has not been delivered'
-        : input.diagnosis.overdueDays > 0
-          ? `has been pending for ${input.diagnosis.elapsedDays} days, exceeding the official ${input.diagnosis.slaDays}-day SLA by ${input.diagnosis.overdueDays} days`
-          : `has been pending since ${submitted} (${input.diagnosis.elapsedDays} days elapsed)`;
+  let subject: string;
+  let statusPhrase: string;
+  let requestLine1: string;
+  let requestLine2: string;
 
-  const subject = `Urgent Grievance: ${input.serviceTitleEn} (Ref: ${ref}) — ${
-    input.status === 'rejected'
-      ? 'Request for Written Rejection Grounds'
-      : `Delayed Beyond SLA (${input.diagnosis.elapsedDays} Days)`
-  }`;
+  if (input.status === 'rejected') {
+    subject = `Grievance: ${input.serviceTitleEn} (Ref: ${ref}) — Request for Written Rejection Grounds`;
+    statusPhrase = 'was rejected without a clear written reason';
+    requestLine1 =
+      '1. Review the current file status and identify the concerned officer holding the application.';
+    requestLine2 =
+      '2. Provide the exact written grounds for rejection and clarify the corrective document required.';
+  } else if (input.status === 'not_delivered') {
+    subject = `Request for Delivery of Approved Certificate: ${input.serviceTitleEn} (Ref: ${ref})`;
+    statusPhrase = `shows approved/processed, but the certificate/card has not yet been delivered (${elapsedDays} ${elapsedWord} since submission; official guide timeline: ${slaDays} days)`;
+    requestLine1 =
+      '1. Confirm the current dispatch status and share Speed Post / consignment or download details for this application.';
+    requestLine2 =
+      '2. Arrange prompt delivery or issuance of the approved certificate/card at the earliest.';
+  } else if (overdueDays > 0) {
+    subject = `Grievance: ${input.serviceTitleEn} (Ref: ${ref}) — ${overdueDays} ${overdueDays === 1 ? 'Day' : 'Days'} Beyond ${slaDays}-Day SLA`;
+    statusPhrase = `has been pending for ${elapsedDays} ${elapsedWord}, exceeding the official ${slaDays}-day SLA by ${overdueDays} ${overdueWord}`;
+    requestLine1 =
+      '1. Review the current file status and identify the concerned officer holding the application.';
+    requestLine2 = '2. Expedite verification and disposal of my application at the earliest.';
+  } else {
+    subject = `Application Status Enquiry: ${input.serviceTitleEn} (Ref: ${ref})`;
+    statusPhrase =
+      elapsedDays === 0
+        ? `was submitted today (${submitted}) and is currently pending processing (official guide timeline: ${slaDays} days)`
+        : `has been pending since ${submitted} (${elapsedDays} of ${slaDays} official processing days elapsed)`;
+    requestLine1 = '1. Share the current processing status of my application.';
+    requestLine2 =
+      '2. Confirm whether any additional document or verification is pending from my side, along with the expected completion date.';
+  }
 
   const body = [
     `To,`,
@@ -1420,12 +1520,10 @@ export function buildGrievanceEmailDraft(input: {
     `My application ${statusPhrase}.`,
     ``,
     `I kindly request you to:`,
-    `1. Review the current file status and identify the concerned officer holding the application.`,
-    input.status === 'rejected'
-      ? `2. Provide the exact written grounds for rejection and clarify the corrective document required.`
-      : `2. Expedite verification and disposal of my application at the earliest.`,
+    requestLine1,
+    requestLine2,
     ``,
-    `Thank you for your prompt assistance.`,
+    `Thank you for your assistance.`,
     ``,
     `Sincerely,`,
     `${name}`,

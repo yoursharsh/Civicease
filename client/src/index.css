@@ -2,31 +2,45 @@
 
 :root {
   color-scheme: light;
-  --bg-page: #faf7f0;
+  --bg-page: #faf8f3;
   --bg-surface: #ffffff;
-  --bg-subtle: #f2ede2;
-  --bg-dot: rgba(17, 17, 17, 0.065);
-  --text-primary: #111111;
-  --text-secondary: #55555f;
-  --brand-primary: #ffd84d;
-  --brand-secondary: #6c4bff;
-  --brand-accent: #7be0b6;
-  --brand-pink: #ff94d4;
-  --brand-sky: #8cc5ff;
-  --status-warn-bg: #fff2c6;
-  --status-warn-text: #111111;
-  --status-danger: #d92d20;
-  --status-danger-bg: #fee4e2;
-  --border-strong: #111111;
-  --shadow-color: #111111;
-  --nav-bg: rgba(250, 247, 240, 0.88);
-  --footer-bg: #111111;
-  --footer-text: #faf7f0;
-  --footer-muted: #d0d0dc;
+  --bg-subtle: #f1eee6;
+  --text-primary: #202b27;
+  --text-secondary: #53615b;
 
-  --shadow-sm: 3px 3px 0px 0px var(--shadow-color);
-  --shadow-md: 5px 5px 0px 0px var(--shadow-color);
-  --shadow-lg: 8px 8px 0px 0px var(--shadow-color);
+  --brand-primary: #f4cc63;
+  --ink-on-primary: #1f2924;
+  --brand-secondary: #285c50;
+  --brand-secondary-hover: #1f4b41;
+  --accent-text: #225448;
+
+  --brand-accent: #dcece2;
+  --ink-on-accent: #1d352a;
+  --brand-pink: #f3e4dc;
+  --brand-sky: #e1ecf1;
+  --ink-on-tint: #202b27;
+
+  --status-warn-bg: #fff5db;
+  --status-warn-text: #734c09;
+  --status-danger: #a82d24;
+  --status-danger-bg: #fdece9;
+  --success-bg: #e5f2e8;
+  --success-text: #1f5437;
+
+  --border-default: #dcded7;
+  --border-strong: #c2cbc3;
+  --border-emphasis: #63746b;
+  --focus-ring: #24634f;
+  --shadow-color: rgba(24, 38, 32, 0.14);
+
+  --nav-bg: rgba(250, 248, 243, 0.92);
+  --footer-bg: #18231f;
+  --footer-text: #f3f5f1;
+  --footer-muted: #c2cec8;
+
+  --shadow-sm: 0 1px 2px rgba(24, 38, 32, 0.06), 0 1px 1px rgba(24, 38, 32, 0.04);
+  --shadow-md: 0 6px 18px -4px rgba(24, 38, 32, 0.08), 0 2px 6px -1px rgba(24, 38, 32, 0.05);
+  --shadow-lg: 0 14px 32px -8px rgba(24, 38, 32, 0.12), 0 4px 10px -2px rgba(24, 38, 32, 0.06);
 
   --font-display: 'Unbounded', 'Noto Sans Telugu', sans-serif;
   --font-body: 'Instrument Sans', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
@@ -34,27 +48,45 @@
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg-page: #0f0f12;
-  --bg-surface: #18181d;
-  --bg-subtle: #22222a;
-  --bg-dot: rgba(250, 247, 240, 0.06);
-  --text-primary: #faf7f0;
-  --text-secondary: #a8a8b3;
-  --brand-primary: #ffd84d;
-  --brand-secondary: #7d63ff;
-  --brand-accent: #5ad4a4;
-  --brand-pink: #ff94d4;
-  --brand-sky: #7ebdff;
-  --status-warn-bg: #2a2310;
-  --status-warn-text: #fde68a;
-  --status-danger: #f97066;
-  --status-danger-bg: #321618;
-  --border-strong: #343440;
-  --shadow-color: #000000;
-  --nav-bg: rgba(15, 15, 18, 0.88);
-  --footer-bg: #08080a;
-  --footer-text: #faf7f0;
-  --footer-muted: #d0d0dc;
+  --bg-page: #121715;
+  --bg-surface: #1a211e;
+  --bg-subtle: #232c28;
+  --text-primary: #f2f5f3;
+  --text-secondary: #b4c0ba;
+
+  --brand-primary: #ecc45b;
+  --ink-on-primary: #18201d;
+  --brand-secondary: #2b6b5c;
+  --brand-secondary-hover: #347d6c;
+  --accent-text: #7fd4bf;
+
+  --brand-accent: #223830;
+  --ink-on-accent: #e5f3ec;
+  --brand-pink: #342723;
+  --brand-sky: #213038;
+  --ink-on-tint: #f2f5f3;
+
+  --status-warn-bg: #2e2514;
+  --status-warn-text: #f7d98b;
+  --status-danger: #f58a7e;
+  --status-danger-bg: #361c1a;
+  --success-bg: #1b3228;
+  --success-text: #9fe0bd;
+
+  --border-default: #2d3833;
+  --border-strong: #3d4d46;
+  --border-emphasis: #5f756b;
+  --focus-ring: #7fd4bf;
+  --shadow-color: rgba(0, 0, 0, 0.35);
+
+  --nav-bg: rgba(18, 23, 21, 0.92);
+  --footer-bg: #0d1210;
+  --footer-text: #f2f5f3;
+  --footer-muted: #bcc8c2;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 8px 22px -6px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 16px 36px -10px rgba(0, 0, 0, 0.45);
 }
 
 html {
@@ -77,15 +109,13 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--bg-page);
-  background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
-  background-size: 20px 20px;
   color: var(--text-primary);
-  transition: background-color 180ms ease, color 180ms ease;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 h1, h2, h3, .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 html[lang='te'] h1,
@@ -93,22 +123,22 @@ html[lang='te'] h2,
 html[lang='te'] h3,
 html[lang='te'] .font-display {
   letter-spacing: 0;
-  line-height: 1.28;
+  line-height: 1.3;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Global accessible focus ring */
+/* Global accessible focus ring (visible in both Light & Dark themes) */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--brand-secondary);
-  outline-offset: 3px;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
-/* Tactile elevation surfaces */
+/* Calm layered civic card surfaces */
 .tactile-border {
-  border: 2px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
 }
 
 .tactile-shadow-sm {
@@ -123,72 +153,55 @@ html[lang='te'] .font-display {
   box-shadow: var(--shadow-lg);
 }
 
-/* Physical press physics (hover only on hover-capable pointers so touch never latches) */
+/* Restrained, tactile hover and press response (hover-capable pointers only) */
 .tactile-press {
   -webkit-tap-highlight-color: transparent;
-  transition: transform 95ms ease-out, box-shadow 95ms ease-out, background-color 120ms ease, border-color 120ms ease;
+  transition:
+    transform 130ms ease-out,
+    box-shadow 130ms ease-out,
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.tactile-press-md {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out,
+    border-color 150ms ease;
 }
 
 @media (hover: hover) {
   .tactile-press:not(:disabled):hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0px 0px var(--shadow-color);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
   }
 
   .tactile-press-md:not(:disabled):hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 7px 7px 0px 0px var(--shadow-color);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--border-emphasis);
   }
 }
 
 .tactile-press:not(:disabled):active,
 .tactile-press-md:not(:disabled):active {
-  transform: translate(3px, 3px);
-  box-shadow: 0px 0px 0px 0px var(--shadow-color);
+  transform: translateY(1px);
+  box-shadow: var(--shadow-sm);
 }
 
-html[data-theme='dark'] .tactile-focus-border:focus-within {
-  border-color: var(--brand-primary);
+.tactile-focus-border:focus-within {
+  border-color: var(--focus-ring);
 }
 
-/* 3D Perspective Tilt wrapper */
+/* Subtle perspective wrapper (only for Hero preview card, never regular directory cards) */
 .tilt-stage {
-  perspective: 1000px;
+  perspective: 1200px;
 }
 
 .tilt-surface {
   transform-style: preserve-3d;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
-  will-change: transform;
-}
-
-.tilt-float {
-  transform: translateZ(24px);
-}
-
-/* Single Edge-Faded Trust Strip */
-@keyframes civicease-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.marquee-edge-fade {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-}
-
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: civicease-marquee 36s linear infinite;
-}
-
-.marquee-band:hover .marquee-track {
-  animation-play-state: paused;
 }
 
 /* Hide scrollbars cleanly for mobile touch-swipe category docks */
@@ -201,15 +214,12 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   display: none;
 }
 
-/* Highlighted tilted pill word in headings (Elevora signature) */
+/* Clean warm highlight accent in headings (grounded, readable, zero gimmicky tilt) */
 .pill-highlight {
   display: inline-block;
-  padding: 0.04em 0.32em 0.08em;
-  border: 2px solid #111111;
-  border-radius: 14px;
-  box-shadow: 4px 4px 0px 0px #111111;
-  transform: rotate(-1.5deg);
-  line-height: 1.05;
+  padding: 0.04em 0.28em 0.08em;
+  border-radius: 10px;
+  line-height: 1.08;
 }
 
 /* Modal scroll containment */
@@ -217,13 +227,13 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   overscroll-behavior: contain;
 }
 
-/* Tactile Range Slider (filled-left / unfilled-right gradient set inline) */
+/* Range Slider (filled-left / unfilled-right gradient set inline) */
 .tactile-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 10px;
+  height: 8px;
   border-radius: 9999px;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   cursor: pointer;
 }
 
@@ -234,8 +244,8 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   height: 22px;
   border-radius: 9999px;
   background: var(--brand-primary);
-  border: 2px solid #111111;
-  box-shadow: 2px 2px 0px 0px var(--shadow-color);
+  border: 2px solid var(--ink-on-primary);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
 }
 
@@ -244,12 +254,12 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   height: 22px;
   border-radius: 9999px;
   background: var(--brand-primary);
-  border: 2px solid #111111;
-  box-shadow: 2px 2px 0px 0px var(--shadow-color);
+  border: 2px solid var(--ink-on-primary);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
 }
 
-/* Respect reduced motion preferences */
+/* Respect reduced motion preferences completely */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -258,10 +268,6 @@ html[data-theme='dark'] .tactile-focus-border:focus-within {
   .tilt-surface {
     transform: none !important;
     transition: none !important;
-  }
-
-  .marquee-track {
-    animation: none !important;
   }
 
   .tactile-press,

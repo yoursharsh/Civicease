@@ -6,8 +6,10 @@ import {
   buildGrievanceEmailDraft,
   buildRtiFilename,
   diagnoseSlaBreach,
+  getLocalIsoDate,
   getRescueProfile,
   resolveRtiFeeInr,
+  validateSubmissionDate,
 } from '../lib/rescue/rescueData';
 import { generateRtiPdfBytes, type RtiPdfPayload } from '../lib/rescue/rtiPdfGenerator';
 
@@ -145,6 +147,195 @@ describe('Application Rescue — SLA Diagnosis, Fee Tiers & Escalation Profiles'
     expect(buildRtiFilename('telangana-income-certificate', today)).toBe(
       'rti-telangana-income-certificate-2026-12-18.pdf',
     );
+  });
+
+  it('E-02 reproduction (A01–A09): rejects invalid/empty/future dates from SLA verdicts and produces truthful grievance subjects across all statuses', () => {
+    const today = new Date(2026, 11, 18); // 2026-12-18 local
+
+    // A01, A02, A03: Empty, future, and invalid calendar dates must NOT produce a verified SLA verdict
+    const emptyDiag = diagnoseSlaBreach('telangana-income-certificate', '', 'pending', today)!;
+    expect(emptyDiag.verdict).toBe('INVALID_DATE');
+    expect(emptyDiag.elapsedDays).toBeNull();
+
+    const futureDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-25', 'pending', today)!;
+    expect(futureDiag.verdict).toBe('INVALID_DATE');
+    expect(futureDiag.elapsedDays).toBeNull();
+
+    const malformedDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-02-31', 'pending', today)!;
+    expect(malformedDiag.verdict).toBe('INVALID_DATE');
+    expect(malformedDiag.elapsedDays).toBeNull();
+
+    // A04: Pending submitted today -> 0 elapsed days, neutral enquiry (no delay/breach claim)
+    const todayDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-18', 'pending', today)!;
+    expect(todayDiag.verdict).toBe('WITHIN_SLA');
+    expect(todayDiag.elapsedDays).toBe(0);
+    const todayDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-18',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'pending',
+      diagnosis: todayDiag,
+    });
+    expect(todayDraft.subject).toMatch(/Status Enquiry/i);
+    expect(todayDraft.subject).not.toMatch(/Delayed Beyond SLA|Urgent Grievance/i);
+
+    // A05: Pending within SLA (6 of 10 days) -> neutral status enquiry
+    const withinDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-12', 'pending', today)!;
+    const withinDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-12',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'pending',
+      diagnosis: withinDiag,
+    });
+    expect(withinDraft.subject).toMatch(/Status Enquiry/i);
+    expect(withinDraft.subject).not.toMatch(/Delayed Beyond SLA|Urgent Grievance/i);
+
+    // A06: Exact SLA boundary (10 of 10 days, overdue 0) -> no false breach
+    const boundaryDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-08', 'pending', today)!;
+    expect(boundaryDiag.verdict).toBe('WITHIN_SLA');
+    expect(boundaryDiag.overdueDays).toBe(0);
+    const boundaryDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-08',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'pending',
+      diagnosis: boundaryDiag,
+    });
+    expect(boundaryDraft.subject).toMatch(/Status Enquiry/i);
+    expect(boundaryDraft.subject).not.toMatch(/Delayed Beyond SLA/i);
+
+    // A07: Overdue pending (SLA=10, elapsed=15, overdue=5) -> subject reports 5 overdue days, NEVER 15 beyond SLA
+    const overdueDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-03', 'pending', today)!;
+    expect(overdueDiag.verdict).toBe('OVERDUE');
+    expect(overdueDiag.elapsedDays).toBe(15);
+    expect(overdueDiag.overdueDays).toBe(5);
+    const overdueDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-03',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'pending',
+      diagnosis: overdueDiag,
+    });
+    expect(overdueDraft.subject).toMatch(/5 Days? Beyond/i);
+    expect(overdueDraft.subject).not.toContain('15 Days');
+    expect(overdueDraft.body).toContain('pending for 15 days');
+    expect(overdueDraft.body).toContain('exceeding the official 10-day SLA by 5 days');
+
+    // A08: Rejected -> requests written rejection grounds, no SLA breach claim
+    const rejectedDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-12', 'rejected', today)!;
+    const rejectedDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-12',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'rejected',
+      diagnosis: rejectedDiag,
+    });
+    expect(rejectedDraft.subject).toMatch(/Written Rejection Grounds/i);
+    expect(rejectedDraft.subject).not.toMatch(/Delayed Beyond SLA/i);
+
+    // A09: Approved, Not Delivered -> delivery-specific wording, no automatic SLA breach claim
+    const notDelivDiag = diagnoseSlaBreach('telangana-income-certificate', '2026-12-12', 'not_delivered', today)!;
+    const notDelivDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-12',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'not_delivered',
+      diagnosis: notDelivDiag,
+    });
+    expect(notDelivDraft.subject).toMatch(/Delivery/i);
+    expect(notDelivDraft.subject).not.toMatch(/Delayed Beyond SLA/i);
+
+    // Invalid date passed directly to buildGrievanceEmailDraft returns empty non-actionable draft
+    const invalidDraft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-25',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'pending',
+      diagnosis: futureDiag,
+    });
+    expect(invalidDraft.subject).toBe('');
+    expect(invalidDraft.body).toBe('');
+    expect(invalidDraft.mailtoHref).toBe('');
+  });
+
+  it('A16, A20, A23: recalculates SLA on service switch, preserves exact mailto encoding parity, and avoids IST local-midnight off-by-one errors', () => {
+    // A23: 00:30 AM local time (in IST +05:30, UTC date is previous day!)
+    const earlyMorningLocal = new Date(2026, 11, 18, 0, 30, 0);
+    expect(getLocalIsoDate(earlyMorningLocal)).toBe('2026-12-18');
+    expect(validateSubmissionDate('2026-12-18', earlyMorningLocal)).toMatchObject({
+      valid: true,
+      status: 'valid',
+    });
+    expect(validateSubmissionDate('2026-12-19', earlyMorningLocal)).toMatchObject({
+      valid: false,
+      status: 'future',
+    });
+    expect(validateSubmissionDate('2026-02-31', earlyMorningLocal)).toMatchObject({
+      valid: false,
+      status: 'invalid',
+    });
+    expect(validateSubmissionDate('', earlyMorningLocal)).toMatchObject({
+      valid: false,
+      status: 'empty',
+    });
+
+    const todayAtMidnight = diagnoseSlaBreach(
+      'telangana-income-certificate',
+      '2026-12-18',
+      'pending',
+      earlyMorningLocal,
+    )!;
+    expect(todayAtMidnight.isDateValid).toBe(true);
+    expect(todayAtMidnight.elapsedDays).toBe(0);
+    expect(todayAtMidnight.verdict).toBe('WITHIN_SLA');
+
+    // A16: Same 15-day-old date is OVERDUE for Income Certificate (10-day SLA) but WITHIN_SLA for Indian Passport (30-day SLA)
+    const income15 = diagnoseSlaBreach(
+      'telangana-income-certificate',
+      '2026-12-03',
+      'pending',
+      earlyMorningLocal,
+    )!;
+    const passport15 = diagnoseSlaBreach(
+      'indian-passport',
+      '2026-12-03',
+      'pending',
+      earlyMorningLocal,
+    )!;
+    expect(income15.verdict).toBe('OVERDUE');
+    expect(income15.overdueDays).toBe(5);
+    expect(passport15.verdict).toBe('WITHIN_SLA');
+    expect(passport15.overdueDays).toBe(0);
+
+    // A20: Encoded mailto href decodes cleanly to exact visible subject and body
+    const draft = buildGrievanceEmailDraft({
+      serviceTitleEn: 'Income Certificate — Telangana MeeSeva',
+      applicationNumber: 'DEMO12345',
+      submittedDateIso: '2026-12-03',
+      officeLocation: 'Serilingampally Mandal',
+      applicantName: 'Demo Citizen',
+      status: 'pending',
+      diagnosis: income15,
+    });
+    const url = new URL(draft.mailtoHref);
+    expect(decodeURIComponent(url.pathname)).toBe(draft.to);
+    expect(url.searchParams.get('subject')).toBe(draft.subject);
+    expect(url.searchParams.get('body')).toBe(draft.body);
   });
 });
 

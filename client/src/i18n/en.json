@@ -8,44 +8,65 @@
     "rescue": "Rescue / RTI",
     "switchToDark": "Switch to dark theme",
     "switchToLight": "Switch to light theme",
+    "themeLabel": "Appearance",
+    "languageToggle": "Choose language",
+    "skipToMain": "Skip to main content",
+    "closeModal": "Close dialog",
     "menu": "Menu"
   },
   "hero": {
-    "eyebrow": "Telangana & India • Verified 2026 Official Fees",
+    "eyebrow": "Telangana & India • 2026 official fee guide",
     "titleStart": "Government services, made",
     "titleHighlight": "simple",
     "titleEnd": "before you visit.",
-    "subtitle": "Answer 3 quick questions, check off exact documents, spot rejection traps early, and apply on official .gov.in portals with zero broker guesswork.",
-    "searchPlaceholder": "Search 50 guides: Passport, PAN, Ration, Bhu Bharati...",
+    "subtitle": "Answer a few quick questions, check off the right documents, spot common mistakes early, and apply directly on official .gov.in portals.",
+    "searchLabel": "Search all 50 government service guides by name or keyword",
+    "searchPlaceholder": "Try Passport, PAN, Ration...",
     "searchCta": "Find guide",
+    "searchSuggestionsLabel": "Quick search suggestions",
     "viewAllResults": "View all {{count}} results in Directory",
-    "trustNoLogin": "No login required",
+    "trustNoLogin": "No account needed",
     "trustBilingual": "English & తెలుగు",
     "trustOffline": "Works offline",
-    "previewHeader": "Passport Readiness • Live Demo",
-    "previewSticker": "Verified 2026",
+    "previewHeader": "Passport Readiness • Interactive Sample",
+    "previewSticker": "2026 fee guide",
     "previewBadge": "Works offline",
     "previewFree": "₹0 Free",
     "previewReady": "{{done}} of {{total}} ready",
-    "previewReset": "Reset demo",
-    "previewOpenFull": "Open full workspace"
+    "previewReset": "Reset sample",
+    "previewOpenFull": "Open full Passport checklist"
+  },
+  "resume": {
+    "eyebrow": "Continue preparing",
+    "cta": "Continue preparing",
+    "dismiss": "Hide resume card",
+    "loadingStatus": "Checking your saved checklist...",
+    "offlineStatus": "Saved progress on this device — open guide to review",
+    "requiredProgress": "{{done}} of {{total}} required documents ready",
+    "requiredReadySummary": "All {{total}} required documents ready",
+    "overallProgress": "{{done}} of {{total}} documents ready",
+    "documentsRemaining": "{{count}} remaining",
+    "optionalRemaining": "{{count}} optional available",
+    "reviewReadyNote": "Review details before applying",
+    "progressLabel": "Preparation progress for {{title}}"
   },
   "marquee": {
     "top": [
-      "100% FREE",
-      "NO LOGIN REQUIRED",
-      "ENGLISH & తెలుగు",
-      "WORKS OFFLINE",
-      "VERIFIED 2026 FEES"
+      "Free citizen guide",
+      "No account needed",
+      "English & తెలుగు",
+      "Works offline",
+      "2026 official fee guide"
     ]
   },
   "directory": {
-    "eyebrow": "INTERACTIVE PREPARATION GUIDES",
+    "eyebrow": "Step-by-step preparation",
     "titleStart": "Pick a service.",
-    "titleHighlight": "Zero",
-    "titleEnd": "queue surprises.",
-    "subtitle": "Every checklist adapts to your exact category, age group, and application stage—with transparent statutory fees.",
+    "titleHighlight": "Fewer",
+    "titleEnd": "counter surprises.",
+    "subtitle": "Each checklist adapts to your category, age group, and application stage—with official fee notes and common pitfalls.",
     "all": "All services",
+    "freeFee": "₹0 (Free)",
     "categories": {
       "identity": "Identity",
       "meeseva": "MeeSeva",
@@ -101,63 +122,90 @@
     "offlinePackSessionOnly": "Loaded for this session — browser did not confirm persistent offline storage.",
     "offlinePackFailed": "Could not download all categories right now. Please retry when online."
   },
+  "offlinePack": {
+    "triggerEmpty": "My offline guides",
+    "triggerSelected": "My offline guides ({{count}})",
+    "modalTitle": "My offline guides",
+    "modalSubtitle": "Choose guides for your office visit so they stay available with weak or no signal.",
+    "noneSelected": "No guides selected yet",
+    "selectedCount": "{{count}} guides selected",
+    "availableOffline": "Available offline",
+    "needsRefresh": "Needs refreshing",
+    "clearSelection": "Clear selection",
+    "selectedListLabel": "Selected offline guides",
+    "removeGuide": "Remove {{title}} from offline selection",
+    "categoryBundleNote": "Downloads {{categories}} of {{total}} category bundles. Guides in the same category share one offline bundle.",
+    "allCategoriesSelectedNote": "Your selection spans all {{total}} category bundles—saving it makes all 50 guides available offline.",
+    "addPinnedCta": "Start from pinned guides ({{count}})",
+    "searchPlaceholder": "Filter guides to add...",
+    "guideListLabel": "Available guides to save offline",
+    "saveSelectedCta": "Save for offline use",
+    "savedCta": "Available offline — Refresh",
+    "savingProgress": "Saving bundle {{loaded}} of {{total}}...",
+    "saveAllFallback": "Or save all {{count}} guides offline",
+    "connectToSave": "Connect to the internet to finish saving your selected guides.",
+    "cacheUnavailable": "Offline storage is unavailable in this browser mode.",
+    "incompleteNotice": "Some selected bundles could not be confirmed in offline storage. Please try again when online.",
+    "saveFailed": "Could not save your selected guides right now. Please retry when online.",
+    "storageWarning": "Selection is active in this tab, but browser storage could not remember your list."
+  },
   "howItWorks": {
-    "eyebrow": "THREE QUICK STEPS",
-    "titleStart": "From confusion to",
-    "titleHighlight": "folder-ready",
+    "eyebrow": "Three simple steps",
+    "titleStart": "Get your folder",
+    "titleHighlight": "ready",
     "titleEnd": "in 3 minutes.",
     "steps": [
       {
         "title": "Answer 3 quick questions",
-        "body": "Pick Fresh vs. Renewal, Adult vs. Minor, or Student vs. Salaried so irrelevant rules disappear instantly."
+        "body": "Choose Fresh or Renewal, Adult or Minor, or your applicant category so only the rules that apply to you are shown."
       },
       {
         "title": "Check off your documents",
-        "body": "Track originals, accepted alternatives, and attestation notes. Progress saves automatically offline on your phone."
+        "body": "See which originals, copies, and accepted alternatives you need. Your checkmarks stay saved on your phone."
       },
       {
-        "title": "Apply with zero guesswork",
-        "body": "Avoid common rejection traps, confirm exact statutory government fees, and launch the verified .gov.in portal."
+        "title": "Apply on the official portal",
+        "body": "Review common rejection reasons, check the official government fee, and open the right .gov.in portal directly."
       }
     ]
   },
   "faq": {
     "eyebrow": "FAQ",
     "titleStart": "Questions?",
-    "titleHighlight": "Answers.",
-    "subtitle": "Clear facts about how CivicEase works, privacy, and official government fees.",
-    "helpTitle": "Application stuck or file too big?",
-    "helpBody": "Use our free offline tools to compress portal uploads or draft a statutory ₹0–₹10 RTI application.",
+    "titleHighlight": "Clear answers.",
+    "subtitle": "Plain facts about how CivicEase works, your privacy, and official government fees.",
+    "helpTitle": "Application delayed or file too large?",
+    "helpBody": "Use our free browser tools to resize portal uploads or prepare a ₹0–₹10 RTI application—your files stay on your device.",
     "helpRescueCta": "Rescue / Free RTI",
     "helpPrepCta": "Prep & Compress Docs",
     "items": [
       {
         "q": "Is CivicEase an official government website?",
-        "a": "No. CivicEase is an independent citizen-preparation workspace. We never collect Aadhaar numbers, documents, or payments—every application happens directly on official .gov.in portals."
+        "a": "No. CivicEase is an independent citizen guide. We never collect Aadhaar numbers, documents, or payments—every application is submitted directly on official .gov.in portals."
       },
       {
-        "q": "Do I need to create an account to use checklists?",
-        "a": "Never. 100% of decision trees, document trackers, Document Prep Studio, RTI PDF builder, WhatsApp exports, A4 printing, and Read-Aloud work immediately with zero accounts—your progress stays privately saved on your own device."
+        "q": "Do I need an account to use the checklists?",
+        "a": "No. Every checklist, document prep tool, RTI PDF builder, WhatsApp copy, A4 print view, and read-aloud feature works without signing in. Your progress stays on your own device."
       },
       {
         "q": "Will this work inside MeeSeva or RTA offices with weak signal?",
-        "a": "Yes. CivicEase installs as a Progressive Web App (PWA), caches every category you open, and includes a 1-tap 'Save all 50 guides offline' button so all checklists load even with zero signal."
+        "a": "Yes. CivicEase caches every category you open, and you can tap 'Save all 50 guides offline' on the home page so all guides open even with no mobile signal."
       },
       {
         "q": "Are the government fees shown here accurate?",
-        "a": "Yes—we display verified 2026 statutory fees (such as Telangana MeeSeva's ₹80 Category B tariff, Telangana RTA LL/DL fees, Passport Seva fees, and ₹0 for ePASS) along with a Last Verified date and a 1-click Report Outdated Info button."
+        "a": "We list 2026 official government fees along with a Last Verified date and a Report Outdated Info button. Fees can change, so always confirm the final amount on the official portal before paying."
       },
       {
-        "q": "Can I switch between English and Telugu mid-checklist?",
-        "a": "Yes! Toggle between English and తెలుగు anytime in the navbar without losing your selected decision-tree answers or checked documents."
+        "q": "Can I switch between English and Telugu while using a checklist?",
+        "a": "Yes. Switch between English and తెలుగు anytime in the top bar without losing your selected options or checked documents."
       }
     ]
   },
   "ctaBanner": {
-    "eyebrow": "READY BEFORE YOU STEP OUT",
-    "titleStart": "Fewer wasted trips. More",
-    "titleHighlight": "approvals.",
-    "subtitle": "Start your document folder checklist right now—free, private, and bilingual.",
+    "eyebrow": "Ready before you step out",
+    "titleStart": "Prepare once.",
+    "titleHighlight": "Save a trip.",
+    "subtitle": "Start your document checklist now—free, private, and available in English and Telugu.",
     "primary": "Explore all {{count}} guides",
     "secondary": "Open Passport checklist"
   },
@@ -185,7 +233,22 @@
     "step1Hint": "Tap the options that match you—documents, fees, and steps update instantly.",
     "step2Title": "2. Document readiness tracker",
     "readyProgress": "{{done}} of {{total}} ready",
+    "requiredProgress": "{{done}} of {{total}} required documents ready",
+    "requiredReadyWithOptional": "All {{total}} required documents ready · {{optional}} optional available",
     "allReady": "Folder complete — ready to apply!",
+    "filterLabel": "Filter checklist documents",
+    "filterAll": "All ({{count}})",
+    "filterRemaining": "Remaining ({{count}})",
+    "nextRequiredDoc": "Next required document",
+    "nextOptionalDoc": "Next optional document",
+    "optionalBadge": "Optional",
+    "completionTitle": "Your required documents are ready.",
+    "completionBody": "Review the details and official fees before applying on the government portal.",
+    "completionBodyWithOptional": "{{count}} optional document still available if it applies to you. Review the details before applying.",
+    "completionAnnouncement": "All required documents are now checked. Review the details before applying.",
+    "remainingEmptyTitle": "All applicable documents are checked.",
+    "remainingEmptyBody": "Switch back to All to review document details, alternatives, or tips.",
+    "showAllDocs": "Show all documents",
     "originalsBadge": "Original + Copy",
     "copyOnlyBadge": "Copy / Digital",
     "showTips": "Alternatives & tips",
@@ -193,8 +256,9 @@
     "attestationLabel": "Attestation / Format",
     "alternativesLabel": "Accepted alternatives",
     "proTipLabel": "Field tip",
-    "step3FeeTitle": "Official statutory fee",
-    "step3TrapTitle": "Watch out: Rejection traps",
+    "step3FeeTitle": "Official government fee",
+    "feeDisclaimer": "Fees can change. Check the official portal before paying.",
+    "step3TrapTitle": "Common rejection mistakes",
     "trapWhy": "Why it fails",
     "trapFix": "How to avoid it",
     "step4Title": "4. Guided application steps",
@@ -215,7 +279,22 @@
     "notFoundTitle": "Service guide not found",
     "offlineUncachedTitle": "This guide isn't saved for offline use yet",
     "offlineUncachedBody": "You appear to be offline and this category hasn't been downloaded to your device yet. Previously opened guides (or all 50 guides after tapping 'Save all 50 guides offline' on Home) work with zero signal.",
-    "retryLoad": "Retry"
+    "retryLoad": "Retry",
+    "storageMemoryOnly": "Your progress is available in this tab. This browser couldn't save it for later."
+  },
+  "routeError": {
+    "title": "This page couldn't load",
+    "body": "Something went wrong while opening this screen. Your saved checklists are safe. Try again or return to the service list.",
+    "retry": "Try again",
+    "seeAllServices": "See all services",
+    "reloadApp": "Reload app",
+    "loadingPage": "Loading page..."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This link does not match a CivicEase page or service guide. Browse all 50 guides or go back to the home page.",
+    "seeAllServices": "See all services",
+    "backHome": "Back to home"
   },
   "report": {
     "title": "Report outdated info or broken link",
@@ -239,11 +318,22 @@
     "standaloneReadyBody": "CivicEase runs 100% locally with zero backend tracking. Copy, download, or submit your pre-filled report via GitHub Issue below.",
     "copyReport": "Copy formatted report",
     "copiedReport": "Copied!",
+    "copyFallbackError": "Could not copy automatically. Select the report text above to copy, or use Download .txt report.",
     "downloadTxt": "Download .txt report",
-    "submitGithub": "Submit via GitHub Issue",
+    "submitGithub": "Open public GitHub issue",
+    "githubPrivacyNotice": "Opening GitHub will send your report text to a public website where anyone can read it. Please remove any personal phone numbers, Aadhaar, or application IDs first. Copy and Download stay only on your device.",
+    "githubConfirmLabel": "I understand this opens a public GitHub issue and I have removed personal details.",
+    "editDraft": "Edit report",
     "done": "Done",
     "minLengthError": "Please enter at least 10 characters describing what changed.",
+    "maxLengthError": "Total report including source URL must be {{max}} characters or fewer (currently {{current}}).",
     "invalidUrlError": "Please enter a valid http:// or https:// URL.",
+    "invalidEmailError": "Please enter a valid email address (max 160 characters).",
+    "charCounter": "{{count}} / {{max}} characters",
+    "charCounterWithSource": "{{count}} / {{max}} characters (includes source URL)",
+    "submitTimeoutError": "Request timed out. Your draft is preserved—please try again.",
+    "invalidResponseError": "Received an unexpected server response. Your draft is preserved—please retry.",
+    "serverError": "Could not submit report right now. Your draft is preserved—please try again.",
     "offlineError": "Could not reach server right now. Please retry when online."
   },
   "prepStudio": {
@@ -290,8 +380,25 @@
     "processCta": "Compress & Bundle Locally",
     "processing": "Processing in browser...",
     "portalReady": "Portal Ready ✓",
-    "overTargetTitle": "Built — Above Target KB",
-    "overTargetNote": "An already-large PDF input could not shrink below the limit losslessly. Try uploading individual phone photos so the auto-compressor can fit the exact target KB.",
+    "outputReadyTitle": "Your document is ready",
+    "withinLimitNote": "Within your selected size limit. Review before uploading to the government portal.",
+    "overTargetTitle": "Above your selected limit",
+    "overTargetNote": "This file is still above your selected limit. Try a larger custom target, use individual phone photos, or remove unnecessary pages.",
+    "largerThanOriginal": "Larger",
+    "largerSizeNote": "The prepared file is larger than the original input (common for small files wrapped into a watermarked PDF).",
+    "summaryFormat": "Format",
+    "summaryOriginalSize": "Original size",
+    "summaryPreparedSize": "Prepared size",
+    "summarySelectedLimit": "Selected limit",
+    "summaryFileName": "Filename",
+    "tryCustomTargetCta": "Adjust limit with Custom Target",
+    "previewCta": "Preview",
+    "previewTitle": "Local Document Preview",
+    "previewImageAlt": "Prepared image preview for {{file}}",
+    "previewPdfAlt": "Prepared PDF preview for {{file}}",
+    "pdfPreviewFallback": "Inline PDF preview is not available in this browser. Download the file or open it in a new tab below.",
+    "pdfPreviewHint": "Preview runs locally from browser memory—nothing is uploaded. If your mobile browser does not show inline PDFs, use Open in new tab or Download.",
+    "openInNewTab": "Open in new tab",
     "downloadCta": "Download Portal-Ready File",
     "errors": {
       "MAX_FILES": "{{file}} skipped: maximum 10 files per bundle.",
@@ -369,18 +476,23 @@
       "WITHIN_SLA": "Within Official SLA",
       "OVERDUE": "SLA Breached (+{{days}} Days Overdue)",
       "REJECTED": "Unexplained Rejection — Escalate Now",
-      "NOT_DELIVERED": "Dispatch / Delivery Delay"
+      "NOT_DELIVERED": "Dispatch / Delivery Delay",
+      "INVALID_DATE": "Valid Submission Date Needed"
     },
     "verdictBodies": {
       "WITHIN_SLA": "{{elapsed}} of {{sla}} official processing days elapsed. Check Level 1 status first; escalate immediately if it crosses {{sla}} days.",
       "OVERDUE": "Pending for {{elapsed}} days—exceeding the official {{sla}}-day timeline by {{overdue}} days. You have strong grounds to escalate via Level 2 & file a ₹10 RTI.",
       "REJECTED": "Under administrative accountability norms and Section 4(1)(d) of the RTI Act, you are entitled to clear written grounds for rejection.",
-      "NOT_DELIVERED": "{{elapsed}} days elapsed (official SLA: {{sla}} days). Escalate dispatch tracking immediately or seek Speed Post consignment proof via RTI."
+      "NOT_DELIVERED": "{{elapsed}} days elapsed (official SLA: {{sla}} days). Escalate dispatch tracking immediately or seek Speed Post consignment proof via RTI.",
+      "INVALID_DATE_EMPTY": "Enter the date you submitted your application to check elapsed days against the official processing window.",
+      "INVALID_DATE_FUTURE": "The submission date cannot be in the future. Choose today or an earlier date to calculate elapsed days accurately.",
+      "INVALID_DATE_INVALID": "Enter a valid calendar submission date (today or earlier) to check elapsed days against the official processing window."
     },
     "authorityCentral": "Central Govt Authority",
     "authorityState": "Telangana State Authority",
     "officialSlaLabel": "Official SLA",
     "elapsedLabel": "Elapsed",
+    "elapsedNotCalculated": "—",
     "daysCount": "{{count}} days",
     "helplineLabel": "Official helpline",
     "departmentLabel": "Concerned department",
@@ -393,6 +505,7 @@
     "emailTo": "To",
     "emailSubject": "Subject",
     "missingAppNumberNotice": "Enter your Application No. in Step 1 first so the email doesn't send a blank placeholder.",
+    "invalidDateEmailNotice": "Enter a valid submission date (today or earlier) in Step 1 to generate an accurate email draft.",
     "openEmailApp": "Open in Email App",
     "copyEmail": "Copy Email Text",
     "emailCopied": "Email Copied!",
@@ -432,11 +545,50 @@
     "howToSendStep3": "Send via India Post Speed Post / Registered Post to the PIO address above and keep the postal receipt—PIO must reply in 30 days.",
     "validation": {
       "appNumberRequired": "Please enter your Application / ARN / Transaction Number in Step 1.",
+      "dateEmpty": "Please enter your application submission date.",
+      "dateFuture": "Submission date cannot be in the future. Choose today or an earlier date.",
       "dateInvalid": "Please enter a valid submission date (not in the future).",
       "englishOnly": "Please enter English/Latin characters here so nothing is lost in the printable A4 PDF.",
       "nameRequired": "Please enter the applicant's full name.",
       "addressRequired": "Please enter your complete postal address so the PIO can send a written reply.",
       "officeRequired": "Please enter the concerned Office, Mandal, or District."
+    },
+    "timeline": {
+      "eyebrow": "Personal Timeline",
+      "title": "Application follow-up timeline",
+      "basedOnInput": "Based on the information you entered.",
+      "estimateDisclaimer": "This is an estimate, not a live government status.",
+      "invalidDatePrompt": "Enter a valid submission date (today or earlier) to view your personal follow-up timeline.",
+      "statusDone": "Completed",
+      "statusInProgress": "In window",
+      "statusUpcoming": "Later",
+      "statusAvailable": "Available",
+      "statusOverdue": "Past window",
+      "statusNextStep": "Recommended next",
+      "statusActionNeeded": "Action needed",
+      "submittedTitle": "Application submitted",
+      "submittedDetail": "Submitted on {{date}} ({{elapsed}} days elapsed based on your entry).",
+      "withinWindowTitle": "Expected processing window",
+      "withinWindowDetail": "Official guide window: {{sla}} days ({{elapsed}} of {{sla}} days elapsed).",
+      "followUpLaterTitle": "Follow-up suggested",
+      "followUpLaterDetail": "Check your application status on {{portal}} first; follow up if it crosses {{sla}} days.",
+      "escalationOptionsTitle": "Escalation options",
+      "escalationLaterDetail": "The grievance email and ₹0–₹10 RTI builder below remain available if processing exceeds the guide window.",
+      "windowPassedTitle": "Expected processing window passed",
+      "windowPassedDetail": "The {{sla}}-day guide window has been exceeded by {{overdue}} days ({{elapsed}} days elapsed).",
+      "followUpNowTitle": "Follow-up suggested now",
+      "followUpNowDetail": "Submit an official grievance through {{portal}} or send the grievance email below.",
+      "escalationOverdueDetail": "Use the Section 6(1) RTI PDF builder to request official file movement and officer accountability.",
+      "rejectedTitle": "Application reported as rejected",
+      "rejectedDetail": "Normal processing has stopped. Under Section 4(1)(d) of the RTI Act, you may ask for written rejection grounds.",
+      "rejectedNextTitle": "Request written rejection reason",
+      "rejectedNextDetail": "Review status on {{portal}} and send the grievance email below asking for exact written reasons.",
+      "rejectedRtiTitle": "Formal RTI for file remarks",
+      "rejectedRtiDetail": "Generate the A4 RTI PDF to request copies of verification notes and specific missing requirements.",
+      "deliveryTitle": "Dispatch and delivery follow-up",
+      "deliveryDetail": "Application is approved but not yet delivered (guide window: {{sla}} days). Check dispatch tracking on {{portal}} or call {{helpline}}.",
+      "deliveryRtiTitle": "Request dispatch consignment proof",
+      "deliveryRtiDetail": "If delivery remains pending, send the grievance email below or request Speed Post / dispatch records via RTI."
     }
   }
 }

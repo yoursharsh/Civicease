@@ -22,10 +22,10 @@ export function OfflinePackButton({ align = 'end' }: OfflinePackButtonProps) {
         type="button"
         disabled={state === 'saving'}
         onClick={() => void saveAllOffline()}
-        className={`min-h-[44px] px-4 rounded-[12px] text-xs sm:text-sm font-bold tactile-border tactile-shadow-sm tactile-press inline-flex items-center gap-2 cursor-pointer transition-colors ${
+        className={`min-h-[44px] px-4 rounded-[10px] text-xs sm:text-sm font-semibold tactile-border tactile-shadow-sm tactile-press inline-flex items-center gap-2 cursor-pointer transition-colors ${
           state === 'saved'
-            ? 'bg-[var(--brand-accent)] text-[#111111]'
-            : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111]'
+            ? 'bg-[var(--success-bg)] text-[var(--success-text)]'
+            : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)]'
         }`}
       >
         {state === 'saved' ? (

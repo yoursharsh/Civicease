@@ -1,0 +1,165 @@
+name: CivicEase CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: Client Typecheck, Lint, Test, Build & Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Unit and component tests
+        run: npm test
+
+      - name: Production build (PWA, catalog chunks, PDF worker)
+        run: npm run build
+
+      - name: Production dependency audit (strict)
+        run: npm audit --omit=dev
+
+      - name: Full dependency audit (fail on high/critical; keep moderate visible)
+        run: npm audit --audit-level=high
+
+  server:
+    name: Server Typecheck, Lint, Isolated Tests, Build & Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout full repository (required for test-only catalog parity check)
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Isolated server tests (no DB required)
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://ci_unused:ci_unused@127.0.0.1:5432/ci_unused
+          JWT_SECRET: ci-isolated-test-jwt-secret-placeholder-32chars
+          CLIENT_ORIGIN: http://localhost:5173
+        run: >-
+          npm test --
+          tests/catalogParity.test.ts
+          tests/progressOrdering.test.ts
+          tests/errorHandlerAndReports.test.ts
+          tests/blueprintValidation.test.ts
+          tests/adminPagination.test.ts
+          tests/adminPayloadLimits.test.ts
+          tests/disposableSeedGuard.test.ts
+          tests/healthReadiness.test.ts
+          tests/security.test.ts
+
+      - name: Self-contained production build
+        run: npm run build
+
+      - name: Production dependency audit (strict)
+        run: npm audit --omit=dev
+
+      - name: Full dependency audit (fail on high/critical)
+        run: npm audit --audit-level=high
+
+  server-db-integration:
+    name: Server Disposable PostgreSQL Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: civicease_ci
+          POSTGRES_PASSWORD: civicease_ci_ephemeral_pw
+          POSTGRES_DB: civicease_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U civicease_ci -d civicease_ci_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      NODE_ENV: test
+      PORT: '4000'
+      DATABASE_URL: postgresql://civicease_ci:civicease_ci_ephemeral_pw@127.0.0.1:5432/civicease_ci_test
+      JWT_SECRET: ci-disposable-pg-test-jwt-secret-0123456789abcdef
+      CLIENT_ORIGIN: http://localhost:5173
+      ADMIN_EMAIL: admin@civicease.in
+      ADMIN_PASSWORD: CiEphemeralAdminPassword123!
+    steps:
+      - name: Checkout full repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+
+      - name: Deploy Prisma migrations to disposable database
+        run: npx prisma migrate deploy
+
+      - name: Initial catalog seed (50 guides)
+        run: npm run prisma:seed
+
+      - name: Verify repeated seed idempotency, stable IDs, and admin edit/inactive preservation
+        env:
+          CIVICEASE_DISPOSABLE_DB_TEST: '1'
+        run: npx tsx prisma/verifyDisposableSeed.ts
+
+      - name: Run full server test suite (including live API integration & DigiLocker report)
+        run: npm test

@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  HardDriveDownload,
   History,
   Search,
   Star,
@@ -25,8 +27,11 @@ import {
   type CatalogCategoryId,
 } from '../data/catalog/types';
 import { useDiscoveryPrefs } from '../hooks/useDiscoveryPrefs';
+import { useOfflinePack } from '../hooks/useOfflinePack';
+import { usePersonalOfflinePack } from '../hooks/usePersonalOfflinePack';
 import { filterAndRankServices } from '../lib/smartSearch';
 import { OfflinePackButton } from '../components/service/OfflinePackButton';
+import { PersonalOfflinePackModal } from '../components/service/PersonalOfflinePackModal';
 import { ServiceCard } from '../components/service/ServiceCard';
 import { TactileButton } from '../components/ui/TactileButton';
 
@@ -56,6 +61,14 @@ export function ServicesDirectory() {
   const isTe = i18n.language === 'te';
   const [searchParams, setSearchParams] = useSearchParams();
   const { pinnedSlugs, recentSlugs, togglePin, isPinned } = useDiscoveryPrefs();
+  const fullPack = useOfflinePack();
+  const personalPack = usePersonalOfflinePack();
+  const [packModalOpen, setPackModalOpen] = useState(false);
+
+  const handleSaveAllOffline = async () => {
+    await fullPack.saveAllOffline();
+    await personalPack.refreshAvailability();
+  };
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const gridTopRef = useRef<HTMLDivElement | null>(null);
@@ -202,7 +215,7 @@ export function ServicesDirectory() {
 
   return (
     <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
-      {/* Top Bar: Back Home + Offline Pack */}
+      {/* Top Bar: Back Home + Personal Offline Pack + Complete Offline Pack */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/"
@@ -211,14 +224,38 @@ export function ServicesDirectory() {
           <ArrowLeft className="w-4 h-4" />
           <span>{t('directory.backHome')}</span>
         </Link>
-        <OfflinePackButton align="end" />
+
+        <div className="flex flex-wrap items-start gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPackModalOpen(true)}
+            className={`min-h-[44px] px-4 rounded-[10px] text-xs sm:text-sm font-semibold tactile-border tactile-shadow-sm tactile-press inline-flex items-center gap-2 cursor-pointer transition-colors ${
+              personalPack.status === 'saved'
+                ? 'bg-[var(--success-bg)] text-[var(--success-text)]'
+                : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)]'
+            }`}
+          >
+            {personalPack.status === 'saved' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <HardDriveDownload className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {personalPack.selectedSlugs.length > 0
+                ? t('offlinePack.triggerSelected', { count: personalPack.selectedSlugs.length })
+                : t('offlinePack.triggerEmpty')}
+            </span>
+          </button>
+
+          <OfflinePackButton align="end" />
+        </div>
       </div>
 
       {/* Directory Header + Prominent Search Bar */}
-      <header className="rounded-[22px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-6 sm:p-8 space-y-5">
+      <header className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-6 sm:p-8 space-y-5">
         <div className="space-y-2 max-w-3xl">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[var(--brand-secondary)] border border-[#111111]" />
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--accent-text)]">
+            <span className="w-2 h-2 rounded-full bg-[var(--brand-secondary)]" aria-hidden="true" />
             {t('directory.eyebrow')}
           </div>
           <h1
@@ -276,7 +313,7 @@ export function ServicesDirectory() {
           {pinnedServices.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                <Star className="w-3.5 h-3.5 fill-[var(--brand-primary)] text-[#111111]" />
+                <Star className="w-3.5 h-3.5 fill-[var(--brand-primary)] text-[var(--ink-on-primary)]" />
                 <span>{t('directory.pinnedHeading')}</span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -287,10 +324,10 @@ export function ServicesDirectory() {
                   >
                     <Link
                       to={`/service/${svc.slug}`}
-                      className="min-h-[40px] px-3 inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors"
+                      className="min-h-[40px] px-3 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)] transition-colors"
                     >
                       <span>{isTe ? svc.titleTe : svc.titleEn}</span>
-                      <span className="text-[11px] font-semibold opacity-75">
+                      <span className="text-[11px] font-medium opacity-75">
                         {svc.officialFeeLabel}
                       </span>
                     </Link>
@@ -300,7 +337,7 @@ export function ServicesDirectory() {
                       aria-label={t('directory.unpinService', {
                         title: isTe ? svc.titleTe : svc.titleEn,
                       })}
-                      className="min-h-[40px] min-w-[36px] border-l border-[var(--border-strong)]/30 inline-flex items-center justify-center hover:bg-[var(--bg-subtle)] cursor-pointer"
+                      className="min-h-[40px] min-w-[36px] border-l border-[var(--border-default)] inline-flex items-center justify-center hover:bg-[var(--bg-subtle)] cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -313,7 +350,7 @@ export function ServicesDirectory() {
           {recentServices.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                <History className="w-3.5 h-3.5 text-[var(--brand-secondary)]" />
+                <History className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span>{t('directory.recentHeading')}</span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -321,7 +358,7 @@ export function ServicesDirectory() {
                   <Link
                     key={`recent-${svc.slug}`}
                     to={`/service/${svc.slug}`}
-                    className="min-h-[40px] px-3.5 rounded-[10px] bg-[var(--bg-subtle)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-primary)] hover:text-[#111111] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-bold"
+                    className="min-h-[40px] px-3.5 rounded-[10px] bg-[var(--bg-subtle)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)] transition-colors inline-flex items-center gap-2 text-xs sm:text-sm font-semibold"
                   >
                     <span>{isTe ? svc.titleTe : svc.titleEn}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -349,14 +386,20 @@ export function ServicesDirectory() {
             role="tab"
             aria-selected={selectedCategory === 'all'}
             onClick={() => handleCategoryChange('all')}
-            className={`min-h-[42px] px-3.5 rounded-[11px] text-xs sm:text-sm font-bold cursor-pointer tactile-press shrink-0 inline-flex items-center gap-2 ${
+            className={`min-h-[42px] px-3.5 rounded-[10px] text-xs sm:text-sm font-semibold cursor-pointer tactile-press shrink-0 inline-flex items-center gap-2 ${
               selectedCategory === 'all'
-                ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)]'
+                ? 'bg-[var(--brand-secondary)] text-white border border-transparent tactile-shadow-sm'
                 : 'bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
             }`}
           >
             <span>{t('directory.all')}</span>
-            <span className="px-1.5 py-0.5 rounded-[6px] bg-black/10 text-[11px] tabular-nums">
+            <span
+              className={`px-1.5 py-0.5 rounded-[6px] text-[11px] tabular-nums ${
+                selectedCategory === 'all'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+              }`}
+            >
               {CATALOG_INDEX.length}
             </span>
           </button>
@@ -370,14 +413,20 @@ export function ServicesDirectory() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleCategoryChange(cat)}
-                className={`min-h-[42px] px-3.5 rounded-[11px] text-xs sm:text-sm font-bold cursor-pointer tactile-press shrink-0 inline-flex items-center gap-2 ${
+                className={`min-h-[42px] px-3.5 rounded-[10px] text-xs sm:text-sm font-semibold cursor-pointer tactile-press shrink-0 inline-flex items-center gap-2 ${
                   active
-                    ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[3px_3px_0px_0px_var(--shadow-color)]'
+                    ? 'bg-[var(--brand-secondary)] text-white border border-transparent tactile-shadow-sm'
                     : 'bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 <span>{t(`directory.categories.${cat}`)}</span>
-                <span className="px-1.5 py-0.5 rounded-[6px] bg-black/10 text-[11px] tabular-nums">
+                <span
+                  className={`px-1.5 py-0.5 rounded-[6px] text-[11px] tabular-nums ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                  }`}
+                >
                   {categoryCounts[cat]}
                 </span>
               </button>
@@ -386,7 +435,7 @@ export function ServicesDirectory() {
         </div>
 
         {/* Single-Row Audience Filter Chips */}
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 pt-2 border-t border-[var(--border-strong)]/15 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 pt-2.5 border-t border-[var(--border-default)] overflow-x-auto no-scrollbar">
           <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] shrink-0 pr-1 whitespace-nowrap">
             <Users className="w-3.5 h-3.5" />
             {t('directory.roleFilterLabel')}:
@@ -399,10 +448,10 @@ export function ServicesDirectory() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleRoleToggle(role)}
-                className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors shrink-0 whitespace-nowrap ${
+                className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap ${
                   active
-                    ? 'bg-[var(--brand-secondary)] text-white border-2 border-[#111111]'
-                    : 'bg-[var(--bg-page)] text-[var(--text-primary)] border-[1.5px] border-[var(--border-strong)]/60 hover:bg-[var(--bg-subtle)]'
+                    ? 'bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)]'
+                    : 'bg-[var(--bg-page)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 {t(`directory.roles.${role}`)}
@@ -414,7 +463,7 @@ export function ServicesDirectory() {
             <button
               type="button"
               onClick={resetAllFilters}
-              className="min-h-[34px] px-2.5 rounded-full text-xs font-bold text-[var(--brand-secondary)] hover:underline cursor-pointer shrink-0 whitespace-nowrap md:ml-auto"
+              className="min-h-[36px] px-2.5 rounded-full text-xs font-semibold text-[var(--accent-text)] hover:underline cursor-pointer shrink-0 whitespace-nowrap md:ml-auto"
             >
               {t('directory.resetFilters')}
             </button>
@@ -434,7 +483,7 @@ export function ServicesDirectory() {
           <button
             type="button"
             onClick={handleToggleShowAll}
-            className="text-xs sm:text-sm font-bold text-[var(--brand-secondary)] hover:underline cursor-pointer"
+            className="text-xs sm:text-sm font-semibold text-[var(--accent-text)] hover:underline cursor-pointer"
           >
             {showAll
               ? t('directory.showPaginatedToggle')
@@ -497,9 +546,9 @@ export function ServicesDirectory() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => handlePageChange(pageNum)}
-                  className={`min-h-[42px] min-w-[42px] px-3 rounded-[10px] text-xs sm:text-sm font-bold tabular-nums cursor-pointer tactile-press ${
+                  className={`min-h-[42px] min-w-[42px] px-3 rounded-[10px] text-xs sm:text-sm font-semibold tabular-nums cursor-pointer tactile-press ${
                     active
-                      ? 'bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] shadow-[2px_2px_0px_0px_var(--shadow-color)]'
+                      ? 'bg-[var(--brand-secondary)] text-white border border-transparent tactile-shadow-sm'
                       : 'bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
@@ -522,12 +571,30 @@ export function ServicesDirectory() {
           <button
             type="button"
             onClick={handleToggleShowAll}
-            className="min-h-[42px] px-4 rounded-[10px] bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-primary)] hover:text-[#111111] text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+            className="min-h-[42px] px-4 rounded-[10px] bg-[var(--bg-surface)] text-[var(--text-primary)] tactile-border hover:bg-[var(--brand-accent)] hover:text-[var(--ink-on-accent)] text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
           >
             {t('directory.showAllToggle', { count: filteredServices.length })}
           </button>
         </nav>
       )}
+
+      <PersonalOfflinePackModal
+        open={packModalOpen}
+        onClose={() => setPackModalOpen(false)}
+        selectedSlugs={personalPack.selectedSlugs}
+        selectedCategoryCount={personalPack.selectedCategories.length}
+        status={personalPack.status}
+        progress={personalPack.progress}
+        notice={personalPack.notice}
+        pinnedSlugs={pinnedSlugs}
+        onToggleSlug={personalPack.toggleSlug}
+        onRemoveSlug={personalPack.removeSlug}
+        onApplyPinned={personalPack.applyPinnedSlugs}
+        onClearSelection={personalPack.clearSelection}
+        onSaveSelected={personalPack.saveSelectedOffline}
+        onSaveAll={handleSaveAllOffline}
+        fullPackState={fullPack.state}
+      />
     </div>
   );
 }

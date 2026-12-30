@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientContext, QueryClientProvider } from '@tanstack/react-query';
 import { ArrowLeft, CalendarCheck2, Clock, RefreshCw, WifiOff } from 'lucide-react';
 import { CATALOG_BY_SLUG } from '../data/catalog';
 import { recordRecentServiceVisit } from '../hooks/useDiscoveryPrefs';
@@ -30,6 +30,10 @@ const workspaceQueryClient = new QueryClient({
 });
 
 export function ServiceWorkspace() {
+  const existingClient = useContext(QueryClientContext);
+  if (existingClient) {
+    return <ServiceWorkspaceContent />;
+  }
   return (
     <QueryClientProvider client={workspaceQueryClient}>
       <ServiceWorkspaceContent />
@@ -59,6 +63,7 @@ function ServiceWorkspaceContent() {
   const {
     answers: storedAnswers,
     checkedDocIds,
+    persistenceStatus,
     setAnswer,
     toggleDoc,
     resetChecked,
@@ -92,7 +97,7 @@ function ServiceWorkspaceContent() {
           role="alert"
           className="rounded-[22px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-6 sm:p-8 text-center space-y-4"
         >
-          <div className="w-12 h-12 rounded-[14px] bg-[var(--brand-primary)] text-[#111111] border-2 border-[#111111] mx-auto inline-flex items-center justify-center">
+          <div className="w-12 h-12 rounded-[12px] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border border-[var(--border-default)] mx-auto inline-flex items-center justify-center">
             <WifiOff className="w-6 h-6" />
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
@@ -105,14 +110,14 @@ function ServiceWorkspaceContent() {
             <button
               type="button"
               onClick={retry}
-              className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] bg-[var(--brand-primary)] text-[#111111] tactile-border tactile-shadow-sm tactile-press font-bold cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-[10px] bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)]/40 tactile-shadow-sm tactile-press font-semibold cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               {t('workspace.retryLoad')}
             </button>
             <Link
               to="/services"
-              className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border tactile-shadow-sm tactile-press font-bold"
+              className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-[10px] bg-[var(--bg-page)] text-[var(--text-primary)] tactile-border tactile-shadow-sm tactile-press font-semibold"
             >
               <ArrowLeft className="w-4 h-4" />
               {t('workspace.backToHome')}
@@ -129,7 +134,7 @@ function ServiceWorkspaceContent() {
         <h1 className="text-2xl font-bold">{t('workspace.notFoundTitle')}</h1>
         <Link
           to="/services"
-          className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] bg-[var(--brand-primary)] text-[#111111] tactile-border tactile-shadow-sm font-bold"
+          className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-[10px] bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)]/40 tactile-shadow-sm font-semibold"
         >
           <ArrowLeft className="w-4 h-4" />
           {t('workspace.backToHome')}
@@ -202,17 +207,17 @@ function ServiceWorkspaceContent() {
         </div>
 
         {/* Service Header Card */}
-        <header className="rounded-[22px] bg-[var(--bg-surface)] tactile-border tactile-shadow-md p-6 sm:p-8 space-y-4 print-flat">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-            <span className="px-3 py-1 rounded-full bg-[var(--brand-secondary)] text-white border border-[#111111]">
+        <header className="rounded-[18px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm p-6 sm:p-8 space-y-4 print-flat">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span className="px-3 py-1 rounded-full bg-[var(--brand-secondary)] text-white">
               {t(`directory.categories.${canonicalCategory}`, { defaultValue: canonicalCategory })}
             </span>
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--bg-subtle)] tactile-border">
-              <CalendarCheck2 className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-default)]">
+              <CalendarCheck2 className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               {t('directory.verified', { date: verifiedDate })}
             </span>
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--bg-subtle)] tactile-border">
-              <Clock className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-default)]">
+              <Clock className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               {estimatedTime}
             </span>
           </div>
@@ -255,8 +260,12 @@ function ServiceWorkspaceContent() {
             />
 
             <DocumentChecklist
+              serviceSlug={service.slug}
               documents={evaluated.documents}
               checkedDocIds={checkedDocIds}
+              persistenceStatus={persistenceStatus}
+              officialPortalUrl={service.officialPortalUrl}
+              onPrint={() => window.print()}
               lang={lang}
               onToggleDoc={toggleDoc}
               onReset={resetChecked}

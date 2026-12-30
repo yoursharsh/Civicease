@@ -40,11 +40,11 @@ export function UtilityBar({
     <div
       role="toolbar"
       aria-label="Checklist actions"
-      className="no-print flex flex-wrap items-center gap-2.5 p-3 rounded-[16px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm"
+      className="no-print flex flex-wrap items-center gap-2 p-3 rounded-[14px] bg-[var(--bg-surface)] tactile-border tactile-shadow-sm"
     >
       <Link
         to={prepStudioUrl}
-        className="min-h-[44px] px-3.5 py-2 text-sm rounded-[10px] font-semibold inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-[#111111] tactile-border tactile-shadow-sm tactile-press"
+        className="min-h-[44px] px-3.5 py-2 text-sm rounded-[10px] font-semibold inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-[var(--ink-on-primary)] border border-[var(--border-emphasis)]/40 tactile-shadow-sm tactile-press"
       >
         <FileStack className="w-4 h-4" />
         <span>{t('workspace.prepBundleDocs')}</span>
@@ -52,7 +52,7 @@ export function UtilityBar({
 
       <Link
         to={rescueUrl}
-        className="min-h-[44px] px-3.5 py-2 text-sm rounded-[10px] font-semibold inline-flex items-center justify-center gap-2 bg-[var(--brand-secondary)] text-white tactile-border tactile-shadow-sm tactile-press"
+        className="min-h-[44px] px-3.5 py-2 text-sm rounded-[10px] font-semibold inline-flex items-center justify-center gap-2 bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)] text-white border border-transparent tactile-shadow-sm tactile-press"
       >
         <LifeBuoy className="w-4 h-4" />
         <span>{t('workspace.stuckRescue')}</span>

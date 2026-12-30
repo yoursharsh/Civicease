@@ -2,18 +2,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { SEED_SERVICES } from '../prisma/seedData.js';
 
 const testCitizenEmail = `citizen-test-${Date.now()}@civicease.test`;
 const testPassword = 'TestPassword123!';
-let createdReportId: string | null = null;
+const createdReportIds: string[] = [];
 
 beforeAll(async () => {
   await prisma.$connect();
 });
 
 afterAll(async () => {
-  if (createdReportId) {
-    await prisma.outdatedReport.deleteMany({ where: { id: createdReportId } });
+  if (createdReportIds.length > 0) {
+    await prisma.outdatedReport.deleteMany({ where: { id: { in: createdReportIds } } });
   }
   await prisma.user.deleteMany({ where: { email: testCitizenEmail } });
   await prisma.$disconnect();
@@ -27,14 +28,16 @@ describe('CivicEase REST API (/api/v1)', () => {
     expect(res.body.db).toBe('connected');
   });
 
-  it('GET /api/v1/services lists all 15 seeded bilingual services with lightweight payloads, gzip, Cache-Control, and smart fuzzy search', async () => {
+  it('GET /api/v1/services lists all 50 seeded bilingual services with lightweight payloads, gzip, Cache-Control, and smart fuzzy search', async () => {
+    expect(SEED_SERVICES).toHaveLength(50);
+
     const allRes = await request(app)
       .get('/api/v1/services')
       .set('Accept-Encoding', 'gzip');
     expect(allRes.status).toBe(200);
     expect(allRes.headers['cache-control']).toContain('max-age=300');
     expect(allRes.headers['content-encoding']).toBe('gzip');
-    expect(allRes.body.services).toHaveLength(15);
+    expect(allRes.body.services).toHaveLength(SEED_SERVICES.length);
 
     const first = allRes.body.services[0];
     expect(first.decisionTreeJson).toBeUndefined();
@@ -43,17 +46,18 @@ describe('CivicEase REST API (/api/v1)', () => {
     expect(first.rejectionTrapsJson).toBeUndefined();
     expect(Object.keys(first.feesJson[0])).toEqual(['amountInr']);
 
+    const expectedCertCount = SEED_SERVICES.filter((s) => s.category === 'CERTIFICATES').length;
     const certRes = await request(app).get('/api/v1/services?category=CERTIFICATES');
     expect(certRes.status).toBe(200);
-    expect(certRes.body.services).toHaveLength(5);
+    expect(certRes.body.services).toHaveLength(expectedCertCount);
 
     const welfareRes = await request(app).get('/api/v1/services?category=WELFARE');
     expect(welfareRes.status).toBe(200);
-    expect(welfareRes.body.services[0].slug).toBe('telangana-ration-card');
+    expect(welfareRes.body.services.some((s: { slug: string }) => s.slug === 'telangana-ration-card')).toBe(true);
 
     const healthRes = await request(app).get('/api/v1/services?category=HEALTHCARE');
     expect(healthRes.status).toBe(200);
-    expect(healthRes.body.services[0].slug).toBe('abha-aarogyasri-health-card');
+    expect(healthRes.body.services.some((s: { slug: string }) => s.slug === 'abha-aarogyasri-health-card')).toBe(true);
 
     const searchAssertions: Array<[string, string]> = [
       ['Driving License', 'telangana-driving-licence'],
@@ -63,6 +67,7 @@ describe('CivicEase REST API (/api/v1)', () => {
       ['ration card', 'telangana-ration-card'],
       ['voter', 'voter-id-card'],
       ['aadhar', 'aadhaar-card-update'],
+      ['digilocker', 'digilocker-setup'],
       ['పాస్‌పోర్ట్', 'indian-passport'],
       ['రేషన్ కార్డు', 'telangana-ration-card'],
     ];
@@ -94,6 +99,10 @@ describe('CivicEase REST API (/api/v1)', () => {
     expect(Array.isArray(res.body.service.stepsJson)).toBe(true);
     expect(Array.isArray(res.body.service.rejectionTrapsJson)).toBe(true);
 
+    const digilockerRes = await request(app).get('/api/v1/services/digilocker-setup');
+    expect(digilockerRes.status).toBe(200);
+    expect(digilockerRes.body.service.slug).toBe('digilocker-setup');
+
     const missing = await request(app).get('/api/v1/services/non-existent-service');
     expect(missing.status).toBe(404);
   });
@@ -114,7 +123,22 @@ describe('CivicEase REST API (/api/v1)', () => {
     });
     expect(good.status).toBe(201);
     expect(good.body.report.status).toBe('OPEN');
-    createdReportId = good.body.report.id;
+    createdReportIds.push(good.body.report.id);
+  });
+
+  it('POST /api/v1/reports accepts a valid correction submission for newly reconciled service digilocker-setup', async () => {
+    const res = await request(app).post('/api/v1/reports').send({
+      serviceSlug: 'digilocker-setup',
+      issueType: 'OTHER',
+      description: 'Synthetic test correction report verifying DigiLocker guide accepts submissions in connected mode.',
+    });
+    expect(res.status).toBe(201);
+    expect(typeof res.body.report.id).toBe('string');
+    expect(res.body.report.id.length).toBeGreaterThan(0);
+    expect(res.body.report.serviceSlug).toBe('digilocker-setup');
+    expect(res.body.report.issueType).toBe('OTHER');
+    expect(res.body.report.status).toBe('OPEN');
+    createdReportIds.push(res.body.report.id);
   });
 
   it('Auth + Progress Sync flow works with HTTP-only cookies and blocks citizen from admin routes', async () => {
@@ -163,13 +187,14 @@ describe('CivicEase REST API (/api/v1)', () => {
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.user.role).toBe('ADMIN');
 
+    const primaryReportId = createdReportIds[0];
     const reportsRes = await adminAgent.get('/api/v1/admin/reports');
     expect(reportsRes.status).toBe(200);
-    expect(reportsRes.body.reports.some((r: { id: string }) => r.id === createdReportId)).toBe(true);
+    expect(reportsRes.body.reports.some((r: { id: string }) => r.id === primaryReportId)).toBe(true);
 
-    if (createdReportId) {
+    if (primaryReportId) {
       const resolveRes = await adminAgent
-        .patch(`/api/v1/admin/reports/${createdReportId}`)
+        .patch(`/api/v1/admin/reports/${primaryReportId}`)
         .send({ status: 'RESOLVED' });
       expect(resolveRes.status).toBe(200);
       expect(resolveRes.body.report.status).toBe('RESOLVED');

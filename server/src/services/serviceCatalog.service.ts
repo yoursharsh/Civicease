@@ -2,6 +2,14 @@ import type { Prisma, ServiceCategory } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { filterAndRankServices } from '../lib/smartSearch.js';
 import { AppError } from '../middleware/errorHandler.js';
+import type {
+  DecisionQuestion,
+  FeeTier,
+  RejectionTrap,
+  ServiceDocument,
+  ServiceStep,
+} from '../types/service.js';
+import { findBlueprintConditionErrors } from '../validation/serviceBlueprint.schema.js';
 
 export interface ListServicesFilter {
   search?: string;
@@ -68,9 +76,40 @@ export async function createService(data: Prisma.ServiceCreateInput) {
 }
 
 export async function updateServiceBySlug(slug: string, data: Prisma.ServiceUpdateInput) {
-  const exists = await prisma.service.findUnique({ where: { slug }, select: { id: true } });
-  if (!exists) {
+  const existing = await prisma.service.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      decisionTreeJson: true,
+      feesJson: true,
+      documentsJson: true,
+      stepsJson: true,
+      rejectionTrapsJson: true,
+    },
+  });
+  if (!existing) {
     throw new AppError(404, `Service '${slug}' not found`);
   }
+
+  const touchesBlueprint =
+    data.decisionTreeJson !== undefined ||
+    data.feesJson !== undefined ||
+    data.documentsJson !== undefined ||
+    data.stepsJson !== undefined ||
+    data.rejectionTrapsJson !== undefined;
+
+  if (touchesBlueprint) {
+    const mergedIssues = findBlueprintConditionErrors({
+      decisionTreeJson: (data.decisionTreeJson ?? existing.decisionTreeJson) as unknown as DecisionQuestion[],
+      feesJson: (data.feesJson ?? existing.feesJson) as unknown as FeeTier[],
+      documentsJson: (data.documentsJson ?? existing.documentsJson) as unknown as ServiceDocument[],
+      stepsJson: (data.stepsJson ?? existing.stepsJson) as unknown as ServiceStep[],
+      rejectionTrapsJson: (data.rejectionTrapsJson ?? existing.rejectionTrapsJson) as unknown as RejectionTrap[],
+    });
+    if (mergedIssues.length > 0) {
+      throw new AppError(400, 'Blueprint condition validation failed', mergedIssues);
+    }
+  }
+
   return prisma.service.update({ where: { slug }, data });
 }

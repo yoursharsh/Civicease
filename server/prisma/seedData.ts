@@ -8,6 +8,7 @@ import type {
 } from '../src/types/service.js';
 import { EXPANDED_SERVICES_A } from './seedDataExpandedA.js';
 import { EXPANDED_SERVICES_B } from './seedDataExpandedB.js';
+import { EXPANDED_SERVICES_C } from './seedDataExpandedC.js';
 
 export interface SeedServiceBlueprint {
   slug: string;
@@ -1033,7 +1034,7 @@ const CORE_SERVICES: SeedServiceBlueprint[] = [
           {
             value: 'bc',
             labelEn: 'BC (A / B / C / D / E)',
-            labelTe: 'BC (A / B / C / D / E)',
+            labelTe: 'బీసీ — BC (A / B / C / D / E)',
             hintEn: 'Backward Classes Community Certificate',
             hintTe: 'వెనుకబడిన తరగతుల కుల ధృవీకరణ పత్రం',
           },
@@ -1333,7 +1334,7 @@ const CORE_SERVICES: SeedServiceBlueprint[] = [
           {
             value: 'scst',
             labelEn: 'SC / ST',
-            labelTe: 'SC / ST',
+            labelTe: 'ఎస్సీ / ఎస్టీ (SC / ST)',
             hintEn: 'Family annual income limit up to ₹2 Lakh',
             hintTe: 'కుటుంబ వార్షిక ఆదాయ పరిమితి ₹2 లక్షల వరకు',
           },
@@ -1561,4 +1562,5 @@ export const SEED_SERVICES: SeedServiceBlueprint[] = [
   ...CORE_SERVICES,
   ...EXPANDED_SERVICES_A,
   ...EXPANDED_SERVICES_B,
+  ...EXPANDED_SERVICES_C,
 ];

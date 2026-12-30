@@ -8,6 +8,16 @@ import { globalRateLimiter } from './middleware/rateLimiter.js';
 import { AppError, errorHandler } from './middleware/errorHandler.js';
 import { v1Router } from './routes/index.js';
 
+const ADMIN_SERVICE_CREATE_PATH_RE = /^\/api\/v1\/admin\/services\/?$/;
+const ADMIN_SERVICE_UPDATE_PATH_RE = /^\/api\/v1\/admin\/services\/[^/]+\/?$/;
+
+function isAdminServiceMutationRequest(req: express.Request): boolean {
+  return (
+    (req.method === 'POST' && ADMIN_SERVICE_CREATE_PATH_RE.test(req.path)) ||
+    (req.method === 'PATCH' && ADMIN_SERVICE_UPDATE_PATH_RE.test(req.path))
+  );
+}
+
 function createApp() {
   const app = express();
 
@@ -37,9 +47,19 @@ function createApp() {
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '16kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '16kb' }));
   app.use(cookieParser());
+
+  // Preserve strict 16kb JSON limit globally; defer body parsing on authenticated
+  // admin service mutations so authRateLimiter + requireAdmin run before the 32kb parser.
+  const defaultJsonParser = express.json({ limit: '16kb' });
+  app.use((req, res, next) => {
+    if (isAdminServiceMutationRequest(req)) {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
+  app.use(express.urlencoded({ extended: false, limit: '16kb' }));
 
   app.use('/api/v1', globalRateLimiter, v1Router);
 
